@@ -239,44 +239,96 @@ export function resolvePendingOutcomes(
 
   const update = db.prepare(`
     UPDATE signal_outcomes
-    SET resolved_at = ?, executed_at = ?, execution_price = ?, price = ?, return_pct = ?, mfe_pct = ?, mae_pct = ?, method_version = ?
+    SET resolved_at = ?, executed_at = ?, execution_price = ?, price = ?, return_pct = ?, mfe_pct = ?, mae_pct = ?, method_version = ?,
+      spy_execution_price = ?, spy_close = ?, spy_return_pct = ?, excess_return_pct = ?
     WHERE signal_id = ? AND horizon = ?
   `)
 
   for (const row of pending) {
-    const bars = dailyBarsByAsset[row.asset] ?? []
     const executableSession = firstRegularOpenAfter(row.loggedAt)
     if (executableSession === undefined) continue
-    const laterBars = bars.filter((bar) => {
-      const barDay = nyDateString(bar.timestamp)
-      const session = getNyseSessionWindow(barDay)
-      return barDay >= executableSession.sessionDate
-        && session !== undefined
-        && new Date(session.closeAt).getTime() <= dataAvailableThrough.getTime()
-    })
     const needed = HORIZON_TRADING_DAYS[row.horizon]
-    if (laterBars.length < needed) continue
+    const pathBars = selectPathBars(dailyBarsByAsset[row.asset] ?? [], executableSession.sessionDate, needed, dataAvailableThrough)
+    if (pathBars === undefined) continue
 
-    const pathBars = laterBars.slice(0, needed)
-    const executionBar = pathBars[0]
-    const executionPrice = executablePrice(executionBar.open, row.direction)
+    const executionPrice = executablePrice(pathBars[0].open, row.direction)
     const horizonClose = pathBars[needed - 1].close
+    const returnPct = directionalReturnPct(executionPrice, horizonClose, row.direction)
     const favorablePrices = pathBars.map((bar) => row.direction === 'BUY' ? bar.high : bar.low)
     const adversePrices = pathBars.map((bar) => row.direction === 'BUY' ? bar.low : bar.high)
+    const benchmark = resolveBenchmark(
+      dailyBarsByAsset.SPY ?? [], executableSession.sessionDate, needed, dataAvailableThrough, returnPct,
+    )
 
     update.run(
       now.toISOString(),
       executableSession.openAt,
       executionPrice,
       horizonClose,
-      directionalReturnPct(executionPrice, horizonClose, row.direction),
+      returnPct,
       Math.max(...favorablePrices.map((price) => directionalReturnPct(executionPrice, price, row.direction))),
       Math.min(...adversePrices.map((price) => directionalReturnPct(executionPrice, price, row.direction))),
       SIGNAL_OUTCOME_METHOD_VERSION,
+      benchmark?.executionPrice ?? null,
+      benchmark?.close ?? null,
+      benchmark?.returnPct ?? null,
+      benchmark?.excessReturnPct ?? null,
       row.signalId,
       row.horizon,
     )
   }
+}
+
+/** Trading-day path starting at the first session the decision was executable in. */
+function selectPathBars(
+  bars: readonly MarketBar[],
+  fromSessionDate: string,
+  needed: number,
+  dataAvailableThrough: Date,
+): readonly MarketBar[] | undefined {
+  const laterBars = bars.filter((bar) => {
+    const barDay = nyDateString(bar.timestamp)
+    const session = getNyseSessionWindow(barDay)
+    return barDay >= fromSessionDate
+      && session !== undefined
+      && new Date(session.closeAt).getTime() <= dataAvailableThrough.getTime()
+  })
+  return laterBars.length < needed ? undefined : laterBars.slice(0, needed)
+}
+
+export interface OutcomeBenchmark {
+  readonly executionPrice: number
+  readonly close: number
+  readonly returnPct: number
+  readonly excessReturnPct: number
+}
+
+/**
+ * Passive long SPY over the identical execution window — "what if I had done nothing".
+ *
+ * Deliberately unlike the signal's own execution: no slippage and no direction
+ * inversion. A SELL signal is still compared against holding SPY, because the
+ * question is whether acting on the signal beat not acting, not whether the short
+ * leg was internally consistent. Omitting slippage slightly favours the benchmark,
+ * which is the conservative direction when judging our own rules.
+ *
+ * Returns undefined when SPY lacks bars covering the window; callers must then write
+ * all benchmark columns as NULL (the v20 trigger rejects a partial benchmark).
+ */
+function resolveBenchmark(
+  spyBars: readonly MarketBar[],
+  fromSessionDate: string,
+  needed: number,
+  dataAvailableThrough: Date,
+  signalReturnPct: number,
+): OutcomeBenchmark | undefined {
+  const path = selectPathBars(spyBars, fromSessionDate, needed, dataAvailableThrough)
+  if (path === undefined) return undefined
+  const executionPrice = round(path[0].open, 4)
+  const close = path[needed - 1].close
+  if (!(executionPrice > 0) || !(close > 0)) return undefined
+  const returnPct = round(((close / executionPrice) - 1) * 100)
+  return { executionPrice, close, returnPct, excessReturnPct: round(signalReturnPct - returnPct) }
 }
 
 interface SignalRow {

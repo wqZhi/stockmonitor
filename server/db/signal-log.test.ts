@@ -377,3 +377,81 @@ test('lists only buy-side actionable transitions for chart markers, oldest first
   assert.equal(markers[0].marketDataAt, markers[0].loggedAt)
   assert.deepEqual(Object.keys(markers[0].outcomes).sort(), ['1d', '3d', '5d'])
 })
+
+const SMH_PATH = [
+  { timestamp: '2026-07-20T20:00:00.000Z', open: 99, high: 101, low: 98, close: 100, volume: 1 },
+  { timestamp: '2026-07-21T20:00:00.000Z', open: 100, high: 103, low: 99, close: 102, volume: 1 },
+  { timestamp: '2026-07-22T20:00:00.000Z', open: 102, high: 102, low: 100, close: 101, volume: 1 },
+  { timestamp: '2026-07-23T20:00:00.000Z', open: 101, high: 106, low: 101, close: 105, volume: 1 },
+]
+
+/** SPY rises 1.0% over the identical 1d window: open 400 -> close 404. */
+const SPY_PATH = [
+  { timestamp: '2026-07-20T20:00:00.000Z', open: 396, high: 401, low: 395, close: 400, volume: 1 },
+  { timestamp: '2026-07-21T20:00:00.000Z', open: 400, high: 405, low: 399, close: 404, volume: 1 },
+  { timestamp: '2026-07-22T20:00:00.000Z', open: 404, high: 406, low: 402, close: 405, volume: 1 },
+]
+
+function readBenchmark(db: ReturnType<typeof openSignalDatabase>, horizon = '1d') {
+  return db.prepare(`SELECT return_pct, spy_execution_price, spy_close, spy_return_pct, excess_return_pct
+    FROM signal_outcomes WHERE horizon = ?`).get(horizon) as unknown as {
+      return_pct: number | null
+      spy_execution_price: number | null
+      spy_close: number | null
+      spy_return_pct: number | null
+      excess_return_pct: number | null
+    }
+}
+
+test('a resolved BUY outcome records passive SPY over the identical window as excess return', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput())
+
+  resolvePendingOutcomes(db, { SMH: SMH_PATH, SPY: SPY_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+
+  const row = readBenchmark(db)
+  assert.equal(row.return_pct, 1.95)
+  assert.equal(row.spy_execution_price, 400, '基准是被动持有，不施加滑点')
+  assert.equal(row.spy_close, 404)
+  assert.equal(row.spy_return_pct, 1)
+  assert.equal(row.excess_return_pct, 0.95, '超额 = 信号收益 - 同窗口持有 SPY')
+})
+
+test('a SELL outcome is still measured against holding SPY, not against an inverted benchmark', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput({ direction: 'SELL', price: 999 }))
+
+  resolvePendingOutcomes(db, { SMH: SMH_PATH, SPY: SPY_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+
+  const row = readBenchmark(db)
+  assert.equal(row.return_pct, -2.05, 'SELL 的方向性收益仍然取反')
+  assert.equal(row.spy_return_pct, 1, '基准永远是做多 SPY')
+  assert.equal(row.excess_return_pct, -3.05, '做空在上涨窗口里明显跑输不作为')
+})
+
+test('a missing SPY series leaves every benchmark column null instead of guessing', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput())
+
+  resolvePendingOutcomes(db, { SMH: SMH_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+
+  const row = readBenchmark(db)
+  assert.equal(row.return_pct, 1.95, '标的结果照常解析')
+  assert.equal(row.spy_execution_price, null)
+  assert.equal(row.spy_close, null)
+  assert.equal(row.spy_return_pct, null)
+  assert.equal(row.excess_return_pct, null)
+})
+
+test('a SPY series too short for the horizon does not borrow a shorter window', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput())
+
+  resolvePendingOutcomes(db, { SMH: SMH_PATH, SPY: SPY_PATH.slice(0, 2) }, new Date('2026-07-24T00:00:00.000Z'))
+
+  assert.equal(readBenchmark(db, '1d').spy_return_pct, 1, '1d 窗口 SPY 数据足够')
+  const threeDay = readBenchmark(db, '3d')
+  assert.notEqual(threeDay.return_pct, null, '标的自身的 3d 结果照常解析')
+  assert.equal(threeDay.spy_return_pct, null, 'SPY 3d 窗口不足则整体留空，不借用更短窗口')
+  assert.equal(threeDay.excess_return_pct, null)
+})
