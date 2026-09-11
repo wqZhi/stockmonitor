@@ -9,6 +9,7 @@ import {
   listBuyChartSignals,
   recordSignalTransition,
   resolvePendingOutcomes,
+  backfillOutcomeBenchmarks,
   listSignalHistory,
 } from './signal-log.ts'
 
@@ -454,4 +455,39 @@ test('a SPY series too short for the horizon does not borrow a shorter window', 
   assert.notEqual(threeDay.return_pct, null, '标的自身的 3d 结果照常解析')
   assert.equal(threeDay.spy_return_pct, null, 'SPY 3d 窗口不足则整体留空，不借用更短窗口')
   assert.equal(threeDay.excess_return_pct, null)
+})
+
+test('backfill adds the benchmark to rows resolved before v20 without touching their returns', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput())
+  resolvePendingOutcomes(db, { SMH: SMH_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+  const before = readBenchmark(db)
+  assert.equal(before.return_pct, 1.95)
+  assert.equal(before.spy_return_pct, null, '前置条件：这一行还没有基准')
+
+  const summary = backfillOutcomeBenchmarks(db, { SPY: SPY_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+
+  assert.equal(summary.filled, 1)
+  const after = readBenchmark(db)
+  assert.equal(after.return_pct, 1.95, '既有收益不得被改写')
+  assert.equal(after.spy_return_pct, 1)
+  assert.equal(after.excess_return_pct, 0.95)
+})
+
+test('backfill is idempotent and reports rows it could not benchmark', () => {
+  const db = openSignalDatabase(':memory:')
+  recordSignalTransition(db, baseInput())
+  resolvePendingOutcomes(db, { SMH: SMH_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+
+  const first = backfillOutcomeBenchmarks(db, { SPY: SPY_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+  const second = backfillOutcomeBenchmarks(db, { SPY: SPY_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+  assert.equal(second.examined, first.examined - first.filled, '已填充的行不会被重复检视')
+
+  const noSpy = openSignalDatabase(':memory:')
+  recordSignalTransition(noSpy, baseInput())
+  resolvePendingOutcomes(noSpy, { SMH: SMH_PATH }, new Date('2026-07-23T00:00:00.000Z'))
+  const missing = backfillOutcomeBenchmarks(noSpy, {}, new Date('2026-07-23T00:00:00.000Z'))
+  assert.equal(missing.filled, 0)
+  assert.equal(missing.skipped, missing.examined, '缺 SPY 数据时如实报告跳过，不猜')
+  assert.equal(readBenchmark(noSpy).spy_return_pct, null)
 })

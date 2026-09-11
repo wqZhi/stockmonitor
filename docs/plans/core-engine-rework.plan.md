@@ -1,6 +1,6 @@
 # 核心引擎重构计划（Core Engine Rework）
 
-> 状态：Phase 0 进行中；Phase 1–5 未开始
+> 状态：**Phase 0 已完成**（2026-09-10）；Phase 1–5 未开始
 > 单一事实来源：本文件覆盖**核心六板块引擎、个股决策、个性化倍数**三条线。
 > 平行线：机会雷达 / Trend 见 [`opportunity-radar-master-roadmap.md`](./opportunity-radar-master-roadmap.md)。两份计划互不覆盖，边界见第 3 节。
 > 预算约束：**全部 Phase 零数据成本**。不购买任何付费数据源。
@@ -96,6 +96,29 @@
 - 回填不修改任何既有列。
 - 能跑出超额收益对比表。
 - `npm test` 全绿，`npx tsc --noEmit` 通过。
+
+### 完成记录（2026-09-10）
+
+- v20 迁移落地：`spy_execution_price` / `spy_close` / `spy_return_pct` / `excess_return_pct` 四列 + all-or-nothing trigger。
+- `resolvePendingOutcomes` 自动计算基准；抽出 `selectPathBars` 使标的与 SPY 共用窗口口径。
+- `npm run backfill:benchmark` 回填历史：216/216 全部填充、跳过 0、重跑幂等；逐列比对确认既有列零改动。备份见 `data/signals.sqlite.pre-v20-backup`。
+- `npm run report:benchmark` 产出对比表，样本量以**独立信号数**计（非结果行数）。
+- 顺带修复：`npm test` 的 glob 此前漏掉 `scripts/`，两个测试文件（含既有的 `opportunity-trend-report.test.ts`）从未运行。现已纳入，685/685 通过。
+
+首次报告（76 个独立信号、216 条结果、2026-08-04 → 09-10）：
+
+| 规则版本 | 周期 | 方向 | 样本 | 信号% | SPY% | 超额% |
+|---|---|---|---|---|---|---|
+| v0.3-mvp~b320afba | 1d | BUY | 40 | -0.542 | -0.153 | **-0.389** |
+| v0.3-mvp~b320afba | 3d | BUY | 38 | -0.409 | -0.131 | **-0.278** |
+| v0.3-mvp~b320afba | 5d | BUY | 36 | -0.804 | -0.322 | **-0.482** |
+| v0.3-mvp~b320afba | 5d | SELL | 3 | 1.477 | -0.837 | +2.313 |
+
+BUY 在全部三个周期上跑输被动持有 SPY，超额为正的比例约 30%（12/40、11/38、11/36）。
+方向上与第 1.2 节的结构分析一致：近似恒真的 BUY 无法优于一直持有。
+
+**但这不是结论。** 76 个独立信号、单一市场环境、6 周窗口，既不能证明规则失效，也不能证明其有效。
+此表的唯一作用是确认测量已接通，并为 Phase 1 提供改动前的对照基线。
 
 ### 已知限制（必须写进报告输出）
 

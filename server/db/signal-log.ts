@@ -279,6 +279,70 @@ export function resolvePendingOutcomes(
   }
 }
 
+export interface BenchmarkBackfillSummary {
+  readonly examined: number
+  readonly filled: number
+  readonly skipped: number
+}
+
+interface BackfillRow {
+  signalId: number
+  horizon: Horizon
+  executedAt: string
+  returnPct: number
+}
+
+/**
+ * Adds the SPY benchmark to outcomes that were resolved before v20 existed.
+ *
+ * The window is anchored on the stored `executed_at` rather than recomputing it from
+ * `logged_at`: the recorded execution is what the historical return was actually
+ * measured from, so reusing it keeps a backfilled benchmark aligned with the number
+ * it is compared against. Rows whose SPY window is unavailable stay NULL — a missing
+ * benchmark is reported, never guessed.
+ *
+ * Only rows carrying the current method version are touched; legacy outcomes use a
+ * different execution convention and must not be mixed into the same comparison.
+ */
+export function backfillOutcomeBenchmarks(
+  db: DatabaseSync,
+  dailyBarsByAsset: Partial<Record<CoreAssetId, readonly MarketBar[]>>,
+  dataAvailableThrough: Date,
+): BenchmarkBackfillSummary {
+  const pending = db
+    .prepare(`
+      SELECT signal_id as signalId, horizon as horizon, executed_at as executedAt, return_pct as returnPct
+      FROM signal_outcomes
+      WHERE resolved_at IS NOT NULL AND return_pct IS NOT NULL AND executed_at IS NOT NULL
+        AND spy_return_pct IS NULL AND method_version = ?
+    `)
+    .all(SIGNAL_OUTCOME_METHOD_VERSION) as unknown as BackfillRow[]
+
+  const update = db.prepare(`
+    UPDATE signal_outcomes
+    SET spy_execution_price = ?, spy_close = ?, spy_return_pct = ?, excess_return_pct = ?
+    WHERE signal_id = ? AND horizon = ?
+  `)
+
+  let filled = 0
+  for (const row of pending) {
+    const benchmark = resolveBenchmark(
+      dailyBarsByAsset.SPY ?? [],
+      nyDateString(row.executedAt),
+      HORIZON_TRADING_DAYS[row.horizon],
+      dataAvailableThrough,
+      row.returnPct,
+    )
+    if (benchmark === undefined) continue
+    update.run(
+      benchmark.executionPrice, benchmark.close, benchmark.returnPct, benchmark.excessReturnPct,
+      row.signalId, row.horizon,
+    )
+    filled += 1
+  }
+  return { examined: pending.length, filled, skipped: pending.length - filled }
+}
+
 /** Trading-day path starting at the first session the decision was executable in. */
 function selectPathBars(
   bars: readonly MarketBar[],
