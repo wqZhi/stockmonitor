@@ -22,10 +22,10 @@ const META: DashboardMeta = {
   ],
 }
 
-function render(assetId: 'SPY' | 'QQQ' | 'SMH' = 'SMH') {
+function baseProps(assetId: 'SPY' | 'QQQ' | 'SMH') {
   const activeAsset = assets.find((item) => item.id === assetId)
   assert.ok(activeAsset)
-  return renderToStaticMarkup(createElement(AdvancedDashboard, {
+  return {
     assets,
     selectedAsset: assetId,
     activeAsset,
@@ -38,7 +38,11 @@ function render(assetId: 'SPY' | 'QQQ' | 'SMH' = 'SMH') {
     range: '1D',
     onRangeChange: () => undefined,
     meta: META,
-  }))
+  } as const
+}
+
+function render(assetId: 'SPY' | 'QQQ' | 'SMH' = 'SMH') {
+  return renderToStaticMarkup(createElement(AdvancedDashboard, baseProps(assetId)))
 }
 
 test('the hero states the action, both evidence sides, and what the stage is waiting on', () => {
@@ -76,13 +80,60 @@ test('the upgrade and invalidation conditions come from the live copy, not from 
   assert.match(html, new RegExp(smh.invalidation[0]))
 })
 
-test('the pulse band separates readings that vote from readings that only inform', () => {
+test('the pulse band groups its readings by why they are on the page', () => {
   const html = render('SMH')
 
-  assert.match(html, /方向证据/)
-  assert.match(html, /背景参考/)
-  // Volatility and sentiment are barred from voting, so they must never claim evidence.
-  assert.doesNotMatch(html, /Fear &amp; Greed[\s\S]{0,220}方向证据/)
+  assert.match(html, /<h3>方向 \/ 风险资产/)
+  assert.match(html, /<h3>风险背景/)
+  assert.match(html, /<h3>宏观背景/)
+})
+
+test('the page reads conclusion first, then evidence, then audit', () => {
+  const html = render('SMH')
+  const order = ['证据天平', '阶段路径', '价格趋势与技术指标', '市场环境脉搏', '六大分析板块',
+    '板块投票背后的阈值', '原始数据与审计', '查看全部信号历史']
+  const positions = order.map((heading) => html.indexOf(heading))
+
+  assert.ok(positions.every((position) => position >= 0), `missing section: ${order[positions.indexOf(-1)]}`)
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
+})
+
+test('the audit layer and the full history sit behind the analysis, not inside it', () => {
+  const html = render('SMH')
+
+  // The chart is the page's primary evidence: nothing may share its row.
+  assert.match(html, /adv-chart-panel/)
+  assert.doesNotMatch(html, /adv-row-chart/)
+  // Full history and the leverage cards are collapsed, not part of the reading path.
+  assert.match(html, /<details class="adv-drawer"><summary>查看全部信号历史/)
+})
+
+test('the context sectors carry the proxy and non-voting disclaimers', () => {
+  const html = renderToStaticMarkup(createElement(AdvancedDashboard, {
+    ...baseProps('SMH'),
+    details: {
+      price: [], breadth: [], rotation: [], crossAsset: [],
+      volatility: [{ metric: '20 日实现波动率', current: '17.93%', threshold: '—', trend: '—', contribution: '—', freshness: '实时' }],
+      sentiment: [{ metric: 'Fear & Greed', current: '未接入', threshold: '—', trend: '—', contribution: '不投票', freshness: '—' }],
+    },
+  }))
+
+  assert.match(html, /使用标的实现波动率/)
+  assert.match(html, /当前代理：20 日实现波动率 17\.93%，不等同于期权波动率指数/)
+  assert.match(html, /Fear &amp; Greed 未接入/)
+  assert.match(html, /只作背景，不参与方向投票/)
+})
+
+test('an unavailable volatility index is named as unavailable, never quietly proxied', () => {
+  const html = renderToStaticMarkup(createElement(AdvancedDashboard, {
+    ...baseProps('SPY'),
+    details: {
+      price: [], breadth: [], rotation: [], crossAsset: [], sentiment: [],
+      volatility: [{ metric: 'VIX', current: '不可用', threshold: '—', trend: '—', contribution: '—', freshness: '过期' }],
+    },
+  }))
+
+  assert.match(html, /VIX 精确指数不可用/)
 })
 
 test('the six sectors are grouped by whether they can move the direction at all', () => {

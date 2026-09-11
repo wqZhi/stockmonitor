@@ -13,7 +13,7 @@ import { SectorMatrix } from './SectorMatrix'
 import { DirectionText, StageText } from './SignalLabels'
 import { LeverageRiskCard } from './LeverageRiskCard'
 import { MarketPulse } from './MarketPulse'
-import { previousStateLabel, stateLabel } from './SignalTimeline'
+import { SignalTimeline, previousStateLabel, stateLabel } from './SignalTimeline'
 
 interface AdvancedDashboardProps {
   assets: readonly AssetSnapshot[]
@@ -61,6 +61,32 @@ function voteTone(direction: string, strength: string): string {
   if (direction === 'BUY') return 'buy'
   if (direction === 'SELL') return 'sell'
   return strength === 'NORMAL' ? 'neutral' : 'watch'
+}
+
+/**
+ * A proxy has to say it is a proxy, and Fear & Greed has to say it never votes. These two
+ * lines sit under the context sectors — the only place on the page that claim belongs.
+ */
+function contextBasis(asset: AssetSnapshot, details?: Record<SectorId, readonly DetailRow[]>) {
+  const volatilityRows = details?.volatility ?? []
+  const exactName = asset.id === 'SPY' ? 'VIX' : asset.id === 'QQQ' ? 'VXN' : undefined
+  const exact = exactName ? volatilityRows.find((row) => row.metric === exactName) : undefined
+  const proxy = volatilityRows.find((row) => row.metric === '20 日实现波动率')
+  const fearGreed = (details?.sentiment ?? []).find((row) => row.metric === 'Fear & Greed')
+  return [
+    {
+      title: '波动率口径',
+      value: exactName
+        ? (exact && exact.current !== '不可用' ? `${exactName} ${exact.current}` : `${exactName} 精确指数不可用`)
+        : '使用标的实现波动率',
+      note: proxy ? `当前代理：${proxy.metric} ${proxy.current}，不等同于期权波动率指数。` : undefined,
+    },
+    {
+      title: '情绪口径',
+      value: `Fear & Greed ${fearGreed?.current ?? '未接入'}`,
+      note: '与价格、宽度、波动率和信用环境重叠，只作背景，不参与方向投票。',
+    },
+  ]
 }
 
 /** Price-evidence readings live in the detail tables; this picks the ones worth a glance. */
@@ -179,70 +205,88 @@ export function AdvancedDashboard({
         </section>
       </div>
 
-      <div className="adv-row adv-row-chart">
-        <section className="quick-panel adv-chart-panel" aria-labelledby="adv-chart-title">
-          <div className="quick-panel-heading"><h2 id="adv-chart-title">价格趋势与技术指标</h2></div>
-          <div className="adv-chart-body">
-            <PriceChart
-              asset={activeAsset}
-              range={range}
-              onRangeChange={onRangeChange}
-              points={charts[range] as readonly ChartPoint[]}
-              signals={chartSignals ?? []}
-              comparison={comparison}
-            />
-            <aside className="adv-price-evidence">
-              <h3>价格证据：{priceVote ? <DirectionText direction={priceVote.direction} /> : '暂无'}</h3>
-              <dl>
-                {priceEvidenceRows(details).map((row) => (
-                  <div key={row.metric}>
-                    <dt>{row.metric}</dt>
-                    <dd>{row.current}</dd>
-                    <small>{row.threshold}</small>
+      <section className="quick-panel adv-chart-panel" aria-labelledby="adv-chart-title">
+        <div className="quick-panel-heading"><h2 id="adv-chart-title">价格趋势与技术指标</h2></div>
+        <div className="adv-chart-body">
+          <PriceChart
+            asset={activeAsset}
+            range={range}
+            onRangeChange={onRangeChange}
+            points={charts[range] as readonly ChartPoint[]}
+            signals={chartSignals ?? []}
+            comparison={comparison}
+          />
+          <aside className="adv-price-evidence">
+            <h3>价格证据：{priceVote ? <DirectionText direction={priceVote.direction} /> : '暂无'}</h3>
+            <dl>
+              {priceEvidenceRows(details).map((row) => (
+                <div key={row.metric}>
+                  <dt>{row.metric}</dt>
+                  <dd>{row.current}</dd>
+                  <small>{row.threshold}</small>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        </div>
+      </section>
+
+      <MarketPulse metrics={pulseMetrics} />
+
+      <section className="quick-panel" aria-labelledby="adv-sectors-title">
+        <div className="quick-panel-heading">
+          <h2 id="adv-sectors-title">六大分析板块</h2>
+          <span className="adv-panel-note">点选板块查看下方的阈值与读数明细</span>
+        </div>
+        {([
+          { title: '方向证据（决定方向投票）', ids: DIRECTION_SECTORS, basis: false },
+          { title: '风险与背景（不参与方向投票）', ids: CONTEXT_SECTORS, basis: true },
+        ] as const).map((group) => (
+          <div className="adv-sector-group" key={group.title}>
+            <h3>{group.title}</h3>
+            <div className="adv-sector-tiles">
+              {group.ids.map((sectorId) => {
+                const vote = activeAsset.votes.find((item) => item.sector === sectorId)
+                const selected = sectorId === selectedSector
+                return (
+                  <button
+                    type="button"
+                    key={sectorId}
+                    aria-pressed={selected}
+                    className={`adv-sector-tile is-${voteTone(vote?.direction ?? 'NEUTRAL', vote?.strength ?? 'NORMAL')} ${selected ? 'is-selected' : ''}`}
+                    onClick={() => onSelectSector(selectedAsset, sectorId)}
+                  >
+                    <span>{sectorLabel(sectorId)}</span>
+                    <strong>{vote ? <DirectionText direction={vote.direction} /> : '暂无数据'}</strong>
+                    <small>{vote?.label ?? '本板块没有该标的的读数'}</small>
+                  </button>
+                )
+              })}
+            </div>
+            {group.basis && (
+              <dl className="adv-basis">
+                {contextBasis(activeAsset, details).map((item) => (
+                  <div key={item.title}>
+                    <dt>{item.title}</dt>
+                    <dd>{item.value}</dd>
+                    {item.note && <small>{item.note}</small>}
                   </div>
                 ))}
               </dl>
-            </aside>
+            )}
           </div>
-        </section>
+        ))}
+      </section>
 
-        <MarketPulse metrics={pulseMetrics} variant="grid" />
-      </div>
+      <SectorDetail asset={selectedAsset} sector={selectedSector} details={details} />
+      <SectorMatrix assets={assets} selectedAsset={selectedAsset} selectedSector={selectedSector} onSelect={onSelectSector} />
 
-      <div className="adv-row adv-row-three">
-        <section className="quick-panel" aria-labelledby="adv-sectors-title">
-          <div className="quick-panel-heading"><h2 id="adv-sectors-title">六大分析板块</h2></div>
-          {([
-            { title: '方向证据（决定方向投票）', ids: DIRECTION_SECTORS },
-            { title: '风险与背景（不参与方向投票）', ids: CONTEXT_SECTORS },
-          ] as const).map((group) => (
-            <div className="adv-sector-group" key={group.title}>
-              <h3>{group.title}</h3>
-              <div className="adv-sector-tiles">
-                {group.ids.map((sectorId) => {
-                  const vote = activeAsset.votes.find((item) => item.sector === sectorId)
-                  const selected = sectorId === selectedSector
-                  return (
-                    <button
-                      type="button"
-                      key={sectorId}
-                      aria-pressed={selected}
-                      className={`adv-sector-tile is-${voteTone(vote?.direction ?? 'NEUTRAL', vote?.strength ?? 'NORMAL')} ${selected ? 'is-selected' : ''}`}
-                      onClick={() => onSelectSector(selectedAsset, sectorId)}
-                    >
-                      <span>{sectorLabel(sectorId)}</span>
-                      <strong>{vote ? <DirectionText direction={vote.direction} /> : '暂无数据'}</strong>
-                      <small>{vote?.label ?? '本板块没有该标的的读数'}</small>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </section>
-
+      <div className="adv-row adv-row-two">
         <section className="quick-panel" aria-labelledby="adv-timeline-title">
-          <div className="quick-panel-heading"><h2 id="adv-timeline-title">状态变化时间线</h2></div>
+          <div className="quick-panel-heading">
+            <h2 id="adv-timeline-title">最近状态变化</h2>
+            <span className="adv-panel-note">最多 5 条 · 完整历史在页面底部</span>
+          </div>
           {changes.length === 0
             ? <p className="quick-empty">{selectedAsset} 尚无规则状态变化。</p>
             : <ol className="quick-changes">
@@ -274,20 +318,20 @@ export function AdvancedDashboard({
         </section>
       </div>
 
+      <details className="adv-drawer">
+        <summary>查看全部信号历史</summary>
+        <SignalTimeline entries={signalLog} />
+      </details>
+
       {leverageCards && leverageCards.length > 0 && (
-        <section className="quick-panel" aria-labelledby="adv-leverage-title">
-          <div className="quick-panel-heading">
-            <h2 id="adv-leverage-title">执行工具风险</h2>
-            <span className="adv-panel-note">杠杆 ETF 不产生独立市场票，只作执行风险提示</span>
-          </div>
+        <details className="adv-drawer">
+          <summary>相关执行参考 · 杠杆 ETF 风险（不产生独立市场票）</summary>
           <div className="leverage-card-grid">
             {leverageCards.map((card) => <LeverageRiskCard key={card.symbol} card={card} />)}
           </div>
-        </section>
+        </details>
       )}
 
-      <SectorDetail asset={selectedAsset} sector={selectedSector} details={details} />
-      <SectorMatrix assets={assets} selectedAsset={selectedAsset} selectedSector={selectedSector} onSelect={onSelectSector} />
     </div>
   )
 }

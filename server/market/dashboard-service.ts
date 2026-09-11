@@ -1099,14 +1099,17 @@ function setupEvidenceGap(
 
 /**
  * IWM/SPY feeds the breadth vote and HYG/LQD feeds the crossAsset vote, so those two
- * readings really do move the conclusion. Everything else on the band is context:
- * volatility and sentiment are barred from voting, and rates and the dollar are not
+ * readings really do move the conclusion. The rest only explains it, and splitting the
+ * rest tells the reader why it is on the page: RISK is the risk backdrop (volatility and
+ * sentiment, both barred from voting), MACRO is rates and the dollar, which are not
  * inputs to any vote at all.
  */
 const DIRECTION_PULSE_LABELS: ReadonlySet<string> = new Set(['IWM / SPY', 'HYG / LQD'])
+const RISK_PULSE_LABELS: ReadonlySet<string> = new Set(['VIX', 'VXN', 'Fear & Greed'])
 
 export function pulseRole(label: string): NonNullable<PulseMetric['role']> {
-  return DIRECTION_PULSE_LABELS.has(label) ? 'DIRECTION' : 'CONTEXT'
+  if (DIRECTION_PULSE_LABELS.has(label)) return 'DIRECTION'
+  return RISK_PULSE_LABELS.has(label) ? 'RISK' : 'MACRO'
 }
 
 function buildPulseMetrics(

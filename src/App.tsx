@@ -1,14 +1,12 @@
 import { useState } from 'react'
 
 import { DynamicEtfSummary } from './components/DynamicEtfSummary'
-import { EvidenceRelationship } from './components/EvidenceRelationship'
 import { Header } from './components/Header'
 import { PersonalizedDecision } from './components/PersonalizedDecision'
 import { AdvancedDashboard } from './components/AdvancedDashboard'
 import { QuickDashboard } from './components/QuickDashboard'
 import { SingleStockPartialAnalysis } from './components/SingleStockPartialAnalysis'
 import { SettingsDrawer } from './components/SettingsDrawer'
-import { SignalTimeline } from './components/SignalTimeline'
 import { WatchlistBar } from './components/WatchlistBar'
 import { WatchlistManager } from './components/WatchlistManager'
 import { WheelWorkspace } from './components/wheel/WheelWorkspace'
@@ -378,32 +376,28 @@ function App() {
             onOpenHistory={() => changeMode('advanced')}
           />
         ) : (
-          <>
-            <AdvancedDashboard
-              assets={assets}
-              selectedAsset={selectedAsset}
-              activeAsset={activeAsset}
-              selectedSector={selectedSector}
-              onSelectAsset={(asset) => setSelectedSymbol(normalizeMarketSymbol(asset))}
-              onSelectSector={selectMatrixCell}
-              quickView={dashboard.data.quickViews[selectedAsset]}
-              details={details}
-              pulseMetrics={pulseMetrics}
-              charts={dashboard.data.charts[selectedAsset]}
-              chartSignals={dashboard.data.chartSignals?.[selectedAsset]}
-              comparison={dashboard.data.contributionComparison?.[selectedAsset]}
-              range={range}
-              onRangeChange={setRange}
-              signalLog={dashboard.data.signalLog}
-              leverageCards={dashboard.data.leverageRisk[selectedAsset]}
-              meta={dashboard.data.meta}
-              extraSymbols={(watchlist.data?.items ?? []).filter((item) => !item.isCoreAsset).map((item) => item.symbol)}
-              onSelectSymbol={(symbol) => setSelectedSymbol(normalizeMarketSymbol(symbol))}
-              onOpenWatchlist={() => setWatchlistOpen(true)}
-            />
-            <EvidenceRelationship asset={activeAsset} details={details} />
-            <SignalTimeline entries={dashboard.data?.signalLog} />
-          </>
+          <AdvancedDashboard
+            assets={assets}
+            selectedAsset={selectedAsset}
+            activeAsset={activeAsset}
+            selectedSector={selectedSector}
+            onSelectAsset={(asset) => setSelectedSymbol(normalizeMarketSymbol(asset))}
+            onSelectSector={selectMatrixCell}
+            quickView={dashboard.data.quickViews[selectedAsset]}
+            details={details}
+            pulseMetrics={pulseMetrics}
+            charts={dashboard.data.charts[selectedAsset]}
+            chartSignals={dashboard.data.chartSignals?.[selectedAsset]}
+            comparison={dashboard.data.contributionComparison?.[selectedAsset]}
+            range={range}
+            onRangeChange={setRange}
+            signalLog={dashboard.data.signalLog}
+            leverageCards={dashboard.data.leverageRisk[selectedAsset]}
+            meta={dashboard.data.meta}
+            extraSymbols={(watchlist.data?.items ?? []).filter((item) => !item.isCoreAsset).map((item) => item.symbol)}
+            onSelectSymbol={(symbol) => setSelectedSymbol(normalizeMarketSymbol(symbol))}
+            onOpenWatchlist={() => setWatchlistOpen(true)}
+          />
         )}
       </main>
       <div className="desktop-only-notice"><strong>桌面端看板</strong><span>请使用至少 1180 像素宽的窗口。</span></div>
