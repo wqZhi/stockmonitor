@@ -348,3 +348,88 @@ test('recent changes name their day and mark where the rule version turns over',
   assert.match(html, /规则 v0\.4</)
   assert.match(html, /title="规则 v0\.4-mvp~5741c878"/)
 })
+
+test('the focus badge names one card, and nothing when the three tie', () => {
+  const vote = (sector: 'price' | 'breadth' | 'rotation' | 'crossAsset', direction: 'BUY' | 'SELL' | 'NEUTRAL') =>
+    ({ sector, direction, strength: direction === 'NEUTRAL' ? 'NORMAL' as const : 'WATCH' as const, label: sector })
+  const withVotes = (id: 'SPY' | 'QQQ' | 'SMH', stage: 'NORMAL' | 'WATCH', votes: ReturnType<typeof vote>[]) => {
+    const base = assets.find((asset) => asset.id === id)
+    assert.ok(base)
+    return { ...base, stage, votes }
+  }
+  const render = (list: ReturnType<typeof withVotes>[]) => renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY', onSelectAsset: () => undefined, assets: list, quickViews: quickViewByAsset,
+  }))
+
+  // SMH leads 2–1 while the other two are 1–1: one clear standout.
+  const standout = render([
+    withVotes('SPY', 'WATCH', [vote('price', 'BUY'), vote('breadth', 'SELL')]),
+    withVotes('QQQ', 'WATCH', [vote('price', 'BUY'), vote('breadth', 'SELL')]),
+    withVotes('SMH', 'WATCH', [vote('price', 'BUY'), vote('rotation', 'BUY'), vote('breadth', 'SELL')]),
+  ])
+  assert.equal((standout.match(/今日关注/g) ?? []).length, 1)
+
+  // All three identical: the badge must not invent a standout.
+  const tied = render(['SPY', 'QQQ', 'SMH'].map((id) =>
+    withVotes(id as 'SPY', 'WATCH', [vote('price', 'BUY'), vote('breadth', 'SELL')])))
+  assert.doesNotMatch(tied, /今日关注/)
+
+  // A quiet day with nothing past NORMAL: also no badge.
+  const quiet = render(['SPY', 'QQQ', 'SMH'].map((id) =>
+    withVotes(id as 'SPY', 'NORMAL', [vote('price', 'NEUTRAL')])))
+  assert.doesNotMatch(quiet, /今日关注/)
+})
+
+test('a level outside the month it actually traded is marked as out of reach', () => {
+  const spy = assets.find((asset) => asset.id === 'SPY')
+  assert.ok(spy)
+  const month = Array.from({ length: 22 }, (_, index) => ({ close: 740 + index }))
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    quickViews: quickViewByAsset,
+    sparklines: { SPY: month },
+    assets: [{
+      ...spy,
+      levels: {
+        // 676 is 11.7% below spot and nowhere near the 740–761 the asset actually traded.
+        support: { price: 676.19, touches: 5, lastTouchedAt: '2026-04-02T20:00:00.000Z', distancePct: -0.117 },
+        resistance: { price: 755, touches: 3, lastTouchedAt: '2026-09-02T20:00:00.000Z', distancePct: 0.012 },
+      },
+    }],
+  }))
+
+  assert.match(html, /is-out-of-reach[^>]*>\s*<small>最强支撑/)
+  assert.match(html, /超出近一月价格区间，不是当前决策位/)
+  // The resistance sits inside the range, so it keeps full weight.
+  assert.doesNotMatch(html, /is-out-of-reach[^>]*>\s*<small>主要阻力/)
+})
+
+test('each sparkline names its own amplitude, so the three are not read as one scale', () => {
+  const flat = Array.from({ length: 22 }, (_, index) => ({ close: 700 + index * 0.05 }))
+  const swinging = Array.from({ length: 22 }, (_, index) => ({ close: 700 + index * 2 }))
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    sparklines: { SPY: flat, QQQ: swinging, SMH: swinging },
+  }))
+
+  // 700 → 701.05 is 0.15%; 700 → 742 is 6.0%. Same shape on screen, very different moves.
+  assert.match(html, /近 1 月 · 本图振幅 0\.1%/)
+  assert.match(html, /近 1 月 · 本图振幅 6\.0%/)
+})
+
+test('a series too short to measure still labels the period without inventing a number', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    sparklines: { SPY: [{ close: 700 }] },
+  }))
+
+  assert.match(html, />近 1 月</)
+  assert.doesNotMatch(html, /本图振幅 NaN/)
+})

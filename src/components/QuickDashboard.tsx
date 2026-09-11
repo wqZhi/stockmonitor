@@ -76,6 +76,28 @@ function conclusionStatus(asset: AssetSnapshot) {
   return { tone: 'normal', icon: '○', label: '正常' }
 }
 
+/** How far along the path to a decision each state sits. NORMAL is "nothing to see". */
+const STAGE_ATTENTION: Readonly<Record<string, number>> = {
+  NORMAL: 0, WATCH: 1, SETUP: 3, CONFIRMED: 4, INVALIDATED: 4,
+}
+
+/**
+ * The one card worth reading first — the furthest-along state, then the widest evidence
+ * lead. Returns undefined on a tie or when nothing is past NORMAL, so the badge never
+ * manufactures a standout on a quiet day.
+ */
+function focusAsset(assets: readonly AssetSnapshot[]): CoreAssetId | undefined {
+  const scored = assets.map((asset) => {
+    const signal = deriveSignal(asset.votes)
+    const lead = Math.abs(signal.buyEvidence - signal.sellEvidence)
+    return { id: asset.id, score: (STAGE_ATTENTION[asset.stage] ?? 0) * 10 + lead }
+  })
+  const best = Math.max(0, ...scored.map(({ score }) => score))
+  if (best === 0) return undefined
+  const leaders = scored.filter(({ score }) => score === best)
+  return leaders.length === 1 ? leaders[0].id : undefined
+}
+
 function evidenceBreakdown(asset: AssetSnapshot) {
   const signal = deriveSignal(asset.votes)
   // Four sectors cast a direction vote; volatility and sentiment never do. Counting all six
@@ -269,24 +291,64 @@ function easternDay(timestamp: string): string {
   return EASTERN_DATE.format(new Date(timestamp))
 }
 
+/**
+ * Whether a level sits inside the range the asset has actually traded this month. The
+ * pivot is picked by touch count, so the strongest one can be 17% away — a true number
+ * that reads as decision-relevant when it is not. The bound comes from the asset's own
+ * recent closes rather than an invented percentage.
+ */
+function withinRecentRange(level: PriceLevel, points: readonly SparkPoint[]): boolean | undefined {
+  const closes = points.map((point) => point.close).filter((close) => Number.isFinite(close))
+  if (closes.length < 2) return undefined
+  return level.price >= Math.min(...closes) && level.price <= Math.max(...closes)
+}
+
 /** Renders "未提供" rather than a placeholder number when history cannot support a level. */
-function levelText(level: PriceLevel | undefined): { value: string; distance?: string; note: string } {
+function levelText(level: PriceLevel | undefined, points: readonly SparkPoint[] = []): {
+  value: string
+  distance?: string
+  note: string
+  reachable?: boolean
+} {
   if (!level) return { value: '未提供', note: '近一年日线中没有该侧的摆动枢轴' }
+  const reachable = withinRecentRange(level, points)
+  const distancePct = (level.distancePct * 100).toFixed(1)
   return {
     value: `${level.price.toFixed(2)} 附近`,
     // Shown inline, not just in the tooltip: the strongest level can sit far from spot,
     // and a bare price would read as "nearby" when it is not.
-    distance: `${level.distancePct > 0 ? '+' : ''}${(level.distancePct * 100).toFixed(1)}%`,
-    note: `${level.touches} 次触及 · 最近 ${easternDay(level.lastTouchedAt)} · 距现价 ${(level.distancePct * 100).toFixed(1)}%`,
+    distance: `${level.distancePct > 0 ? '+' : ''}${distancePct}%`,
+    note: `${level.touches} 次触及 · 最近 ${easternDay(level.lastTouchedAt)} · 距现价 ${distancePct}%`
+      + (reachable === false ? ' · 超出近一月价格区间，不是当前决策位' : ''),
+    ...(reachable === undefined ? {} : { reachable }),
   }
 }
 
-function Sparkline({ points, tone }: { points: readonly SparkPoint[]; tone: 'up' | 'down' }) {
+/** Percentage change from the first close, so three assets can share one vertical scale. */
+function percentSeries(points: readonly SparkPoint[]): readonly number[] {
   const closes = points.map((point) => point.close).filter((close) => Number.isFinite(close))
+  const base = closes[0]
+  if (base === undefined || base === 0) return []
+  return closes.map((close) => ((close / base) - 1) * 100)
+}
+
+/**
+ * How much ground the card's own line covers. One shared scale across the three cards was
+ * the other option, but SMH's range flattened SPY and QQQ into straight lines: it fixed a
+ * comparison nobody makes at the cost of the reading everybody does. Naming each card's
+ * amplitude keeps all three shapes readable and still says the scales differ.
+ */
+function sparkAmplitude(points: readonly SparkPoint[]): number | undefined {
+  const series = percentSeries(points)
+  if (series.length < 2) return undefined
+  return Math.max(...series) - Math.min(...series)
+}
+
+function Sparkline({ points, tone }: { points: readonly SparkPoint[]; tone: 'up' | 'down' }) {
+  const closes = percentSeries(points)
   if (closes.length < 2) return <div className="quick-spark quick-spark-empty" aria-hidden="true" />
   const min = Math.min(...closes)
-  const max = Math.max(...closes)
-  const span = max - min || 1
+  const span = (Math.max(...closes) - min) || 1
   const step = 100 / (closes.length - 1)
   const line = closes
     .map((close, index) => `${(index * step).toFixed(2)},${(29 - ((close - min) / span) * 26).toFixed(2)}`)
@@ -365,6 +427,7 @@ export function QuickDashboard({
   const detailAsset = detailAssetId ? assets.find((asset) => asset.id === detailAssetId) : undefined
   const detailQuickView = detailAsset ? quickViews[detailAsset.id] : undefined
   const factors = topFactors(assets)
+  const focus = focusAsset(assets)
 
   const openDetail = (assetId: CoreAssetId) => {
     onSelectAsset(assetId)
@@ -406,8 +469,10 @@ export function QuickDashboard({
           const quickView = quickViews[asset.id]
           const status = conclusionStatus(asset)
           const canOpenDetail = quickView !== undefined
-          const support = levelText(asset.levels?.support)
-          const resistance = levelText(asset.levels?.resistance)
+          const spark = sparklines?.[asset.id] ?? []
+          const amplitude = sparkAmplitude(spark)
+          const support = levelText(asset.levels?.support, spark)
+          const resistance = levelText(asset.levels?.resistance, spark)
           return (
             <button
               type="button"
@@ -419,13 +484,23 @@ export function QuickDashboard({
               onClick={() => canOpenDetail && openDetail(asset.id)}
             >
               <span className="quick-card-head">
-                <span className="quick-card-id"><strong>{asset.id}</strong><small>{asset.name}</small></span>
+                <span className="quick-card-id">
+                  <strong>{asset.id}</strong>
+                  <small>{asset.name}</small>
+                  {/* Attention, never a recommendation — it says which card changed, not what to do. */}
+                  {focus === asset.id && <b className="quick-focus-badge">今日关注</b>}
+                </span>
                 <span className="quick-card-price">
                   <strong>{asset.price}</strong>
                   <small className={`quick-change-${asset.changeDirection}`}>{asset.change}</small>
                 </span>
               </span>
-              <Sparkline points={sparklines?.[asset.id] ?? []} tone={asset.changeDirection} />
+              <span className="quick-spark-row">
+                <Sparkline points={spark} tone={asset.changeDirection} />
+                <small className="quick-spark-label">
+                  {amplitude === undefined ? '近 1 月' : `近 1 月 · 本图振幅 ${amplitude.toFixed(1)}%`}
+                </small>
+              </span>
               <span className="quick-card-rows">
                 <span className="quick-card-row quick-card-verdict-row">
                   <small>当前判断</small>
@@ -439,11 +514,11 @@ export function QuickDashboard({
                 <span className="quick-card-row">
                   <small>当前动作</small><strong>{quickView?.action ?? '等待数据恢复'}</strong>
                 </span>
-                <span className="quick-card-row" title={support.note}>
+                <span className={`quick-card-row ${support.reachable === false ? 'is-out-of-reach' : ''}`} title={support.note}>
                   <small>最强支撑</small>
                   <strong>{support.value}{support.distance && <em> {support.distance}</em>}</strong>
                 </span>
-                <span className="quick-card-row" title={resistance.note}>
+                <span className={`quick-card-row ${resistance.reachable === false ? 'is-out-of-reach' : ''}`} title={resistance.note}>
                   <small>主要阻力</small>
                   <strong>{resistance.value}{resistance.distance && <em> {resistance.distance}</em>}</strong>
                 </span>

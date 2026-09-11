@@ -169,7 +169,13 @@ button { cursor: pointer; }
 .quick-card-price small { font-size: 12px; font-weight: 750; }
 .quick-change-up { color: #17864e; }
 .quick-change-down { color: #c74444; }
-.quick-spark { display: block; width: 100%; height: 46px; margin: 14px 0 4px; }
+.quick-spark-row { display: block; margin: 14px 0 4px; }
+.quick-spark { display: block; width: 100%; height: 46px; }
+.quick-spark-label { display: block; margin-top: 3px; color: #96a1b2; font-size: 9px; }
+.quick-focus-badge { justify-self: start; margin-top: 3px; padding: 2px 7px; color: #1f54b7; background: #e4edff; border-radius: 999px; font-size: 9px; font-weight: 750; }
+/* A level outside the month's traded range is real but not a price to act on today. */
+.quick-card-row.is-out-of-reach strong { color: #98a3b4; font-weight: 650; }
+.quick-card-row.is-out-of-reach strong em { color: #aeb7c6; }
 .quick-spark-empty { background: repeating-linear-gradient(90deg, #eef1f6 0 6px, transparent 6px 12px); border-radius: 4px; }
 .quick-spark polyline { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .quick-spark polygon { fill: currentColor; opacity: .1; stroke: none; }
