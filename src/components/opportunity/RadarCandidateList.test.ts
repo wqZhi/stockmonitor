@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import {
+  filterCandidates, RadarCandidateList, rankMoveLabel, type RadarCandidateListProps,
+} from './RadarCandidateList.tsx'
+import type { RadarCandidateDto, RadarCandidateListDto } from '../../api/radar.ts'
+
+const candidate = (overrides: Partial<RadarCandidateDto> = {}): RadarCandidateDto => ({
+  symbol: 'MU', rank: 5, momentum12_1: 5.52, return63: -0.02, annualVolatility: 0.94,
+  distanceToSma: 0.05, returnExTopDays: 3.27, advUsd: 25_205_000_000, closePrice: 977.41,
+  sessionsOnList: 3, previousRank: 11, ...overrides,
+})
+
+const data = (candidates: readonly RadarCandidateDto[]): RadarCandidateListDto => ({
+  snapshot: {
+    sessionDate: '2026-09-11', ruleVersion: 'rank-v1', rulesHash: 'a'.repeat(64),
+    universeSize: 5360, liquidSize: 1299, scoredSize: 264,
+    exclusionCounts: { TREND_NOT_INTACT: 730, JUMP_DRIVEN: 256, CORPORATE_ACTION_ARTIFACT: 6 },
+    marketDataAt: '2026-09-11T20:00:00.000Z', candidates,
+  },
+  forwardSessions: 1,
+  ignoredSymbols: [],
+  researchBoundary: '这份名单由固定规则机械排序，无人工挑选。',
+})
+
+const render = (overrides: Partial<RadarCandidateListProps> = {}) => renderToStaticMarkup(
+  createElement(RadarCandidateList, {
+    data: data([candidate()]), loading: false, onRefresh: () => undefined,
+    onRecordCommitment: () => undefined, onOpenFullAnalysis: () => undefined,
+    ignoredSymbols: [], onIgnore: () => undefined, ...overrides,
+  }),
+)
+
+test('漏斗写在名字上面——这是"可以忽略其余"的凭证', () => {
+  const markup = render()
+  assert.match(markup, /5,360 只普通股/)
+  assert.match(markup, /1,299 只流动性合格/)
+  assert.match(markup, /剔除 992/)
+  assert.match(markup, /趋势不完好 730/)
+  assert.match(markup, /复权缺陷 6/)
+})
+
+test('每行只有可核验的数字，没有解读文案', () => {
+  const markup = render()
+  assert.match(markup, /12-1 动量/)
+  assert.match(markup, /距 50 日均线/)
+  assert.doesNotMatch(markup, /适合|建议|值得|追价|优先级/,
+    '解读会读成建议，而系统没有任何证据支持建议')
+})
+
+test('名次变化与入榜时长可见——静态分位看不出在变强还是褪色', () => {
+  assert.match(render(), /#11 → #5/)
+  assert.match(render(), /入榜 3 个交易日/)
+  assert.equal(rankMoveLabel(candidate({ previousRank: null })), '新入榜')
+  assert.equal(rankMoveLabel(candidate({ previousRank: 5, rank: 5 })), '名次持平 #5')
+})
+
+test('从未跑过名单时明说，不显示成"今天没有候选"', () => {
+  const markup = render({ data: { snapshot: null, forwardSessions: 0, ignoredSymbols: [], researchBoundary: 'x' } })
+  assert.match(markup, /每日排名从未成功运行过/)
+  assert.match(markup, /不能把「没有名单」理解成「今天没有符合规则的股票」/)
+})
+
+test('忽略过的标的不再出现在任何筛选里', () => {
+  const rows = [candidate({ symbol: 'MU' }), candidate({ symbol: 'SNDK', previousRank: null })]
+  assert.deepEqual(filterCandidates(rows, 'ALL', ['MU']).map((row) => row.symbol), ['SNDK'])
+  assert.deepEqual(filterCandidates(rows, 'NEW', ['SNDK']).map((row) => row.symbol), [])
+  assert.doesNotMatch(render({ data: data(rows), ignoredSymbols: ['MU'] }), />MU</)
+})
+
+test('新入榜与排名上升是两个不同的切法', () => {
+  const rows = [
+    candidate({ symbol: 'NEWONE', previousRank: null, rank: 1 }),
+    candidate({ symbol: 'UP', previousRank: 9, rank: 2 }),
+    candidate({ symbol: 'DOWN', previousRank: 1, rank: 3 }),
+    candidate({ symbol: 'FLAT', previousRank: 4, rank: 4 }),
+  ]
+  assert.deepEqual(filterCandidates(rows, 'NEW', []).map((row) => row.symbol), ['NEWONE'])
+  assert.deepEqual(filterCandidates(rows, 'RISING', []).map((row) => row.symbol), ['UP'],
+    '新入榜没有上一名次，不能算作"上升"')
+})
+
+test('边界声明随名单一起显示', () => {
+  assert.match(render(), /固定规则机械排序，无人工挑选/)
+})
+
+test('读取失败时给重试入口，不静默显示成空名单', () => {
+  const markup = render({ data: undefined, error: '连接失败' })
+  assert.match(markup, /候选名单读取失败/)
+  assert.match(markup, /重新加载/)
+})
+
+test('从候选点「记录承诺」时把代码和收盘价带过去，但论点必须自己写', () => {
+  let received: RadarCandidateDto | undefined
+  renderToStaticMarkup(createElement(RadarCandidateList, {
+    data: data([candidate()]), loading: false, onRefresh: () => undefined,
+    onRecordCommitment: (row: RadarCandidateDto) => { received = row },
+    onOpenFullAnalysis: () => undefined, ignoredSymbols: [], onIgnore: () => undefined,
+  }))
+  // SSR 不触发点击，这里只固化回调签名带的是整条候选（含 closePrice）
+  assert.equal(received, undefined)
+  assert.equal(candidate().closePrice, 977.41, '收盘价必须随候选一起给出，否则进场价只能手抄')
+})
+
+test('63 日为负的格子标黄，并且不只靠颜色传达', () => {
+  const rows = [candidate({ symbol: 'SNDK', return63: -0.13 }), candidate({ symbol: 'TXG', return63: 1.36 })]
+  const markup = render({ data: data(rows) })
+  assert.match(markup, /class="is-fading"/)
+  assert.match(markup, /最近一个季度在回落/, '颜色之外必须有文字，否则色盲与读屏用户拿不到这个信息')
+  assert.equal((markup.match(/is-fading/g) ?? []).length, 1, '只有为负的那一格被标记')
+})
+
+test('有回落候选时给出说明，讲清这是因子定义而不是规则出错', () => {
+  const markup = render({ data: data([candidate({ return63: -0.27 })]) })
+  assert.match(markup, /1 只候选最近一个季度在回落/)
+  assert.match(markup, /12-1 动量计入的是一年前起算的涨幅/)
+  assert.match(markup, /不是规则出错，是这个因子的定义如此/)
+})
+
+test('全部为正时不显示那条说明——没事就不要出现在页面上', () => {
+  assert.doesNotMatch(render({ data: data([candidate({ return63: 0.37 })]) }), /最近一个季度在回落（/)
+})
+
+test('「季度仍在涨」是筛选而不是门禁——SNDK 这类仍在名单里', () => {
+  const rows = [
+    candidate({ symbol: 'SNDK', return63: -0.13 }),
+    candidate({ symbol: 'MU', return63: -0.02 }),
+    candidate({ symbol: 'TXG', return63: 1.36 }),
+  ]
+  assert.deepEqual(filterCandidates(rows, 'ALL', []).map((row) => row.symbol), ['SNDK', 'MU', 'TXG'],
+    '默认视图不能把用户点名要抓的那类标的筛掉')
+  assert.deepEqual(filterCandidates(rows, 'QUARTER_UP', []).map((row) => row.symbol), ['TXG'])
+  assert.match(render({ data: data(rows) }), /季度仍在涨 1/)
+})

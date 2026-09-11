@@ -1,6 +1,7 @@
 import { planShadowAutomation, type ShadowAutomationState } from './shadow-automation.ts'
 
 export type DevChildName = 'WEB' | 'SHADOW' | 'OPPORTUNITY' | 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND'
+  | 'RADAR_CHECK' | 'RADAR_RANK'
 
 /** Long-running children supervised with restart backoff; both are noncritical bypasses. */
 type ResidentName = 'SHADOW' | 'OPPORTUNITY'
@@ -146,13 +147,13 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
     }
   }
 
-  const residents = [
-    createResident('SHADOW'),
-    ...(dependencies.opportunityEnabled === true ? [createResident('OPPORTUNITY')] : []),
-  ]
+  // SEC 临床管线已按 Phase 1 停止条件关闭（docs/plans/opportunity-radar-phase-1-feasibility-decision.md）：
+  // 2,965 份 filing 产出 0 条候选，exhibit_url 全 NULL，实盘路径从未解析 Exhibit 99.1。
+  // 引擎与数据保留，不再调度；重开需要新的 decision 记录。
+  const residents = [createResident('SHADOW')]
 
   const runOneShot = (
-    name: 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND',
+    name: 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND' | 'RADAR_CHECK' | 'RADAR_RANK',
     command: DevCommand,
     onOperationalFailure?: () => void,
   ) => {
@@ -202,18 +203,31 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
         })
       })
     }
-    if (plan.researchDate && dependencies.trendEnabled === true) {
-      const trendDate = plan.researchDate
-      runOneShot('TREND', {
-        ...dependencies.commands.TREND,
-        args: Object.freeze([...dependencies.commands.TREND.args, `--date=${trendDate}`]),
-      }, () => {
+    // 每日名单：同一个收盘后窗口。名单必须每天落库，"首次入榜"和"名次变化"
+    // 是算不出来的，只能记下来；这也是 rank-v1 唯一的前向样本来源。
+    if (plan.researchDate && dependencies.opportunityEnabled === true) {
+      const rankDate = plan.researchDate
+      runOneShot('RADAR_RANK', dependencies.commands.RADAR_RANK, () => {
         automationState = Object.freeze({
           ...automationState,
-          researchedDates: Object.freeze((automationState.researchedDates ?? []).filter((date) => date !== trendDate)),
+          researchedDates: Object.freeze((automationState.researchedDates ?? []).filter((date) => date !== rankDate)),
         })
       })
     }
+    // 承诺账本的出场检查跟随同一个收盘后窗口。它不接 --date：始终读到最新一根，
+    // 不支持按任意历史日期重放。
+    if (plan.researchDate && dependencies.opportunityEnabled === true) {
+      const checkDate = plan.researchDate
+      runOneShot('RADAR_CHECK', dependencies.commands.RADAR_CHECK, () => {
+        automationState = Object.freeze({
+          ...automationState,
+          researchedDates: Object.freeze((automationState.researchedDates ?? []).filter((date) => date !== checkDate)),
+        })
+      })
+    }
+    // 价格趋势线的 913-session 验证显示择时超额≈0，且该验证的 20 只标的全部是今天还活着的
+    // 半导体——生存偏差是顺风的，顺风仍无成绩。日更停止；replay/soak/report CLI 保留，
+    // 因为它是本项目唯一走完完整验证流程的实现，rank-v1 将来要照它建。
   }
 
   const stopChild = async (child: TrackedChild | undefined) => {

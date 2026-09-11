@@ -2,6 +2,7 @@ import type { Plugin } from 'vite'
 
 import type { DashboardApiError, DashboardApiResponse } from '../src/api/dashboard.ts'
 import type { SettingsPayload } from '../src/api/settings.ts'
+import { easternSessionDate } from '../src/lib/eastern-session.ts'
 import { normalizeMarketSymbol } from '../src/types.ts'
 import {
   loadRuleConfig,
@@ -37,6 +38,15 @@ import {
   type OpportunityMarketState,
 } from './db/opportunity-repository.ts'
 import { OpportunityRadarService } from './opportunity/read-service.ts'
+import {
+  appendCommitmentEvent, listCommitments, recordCommitment,
+  type AppendCommitmentEventInput, type RadarCommitment, type RecordCommitmentInput,
+} from './db/radar-commitment-repository.ts'
+import { CommitmentRequestError, parseAppendEvent, parseCreateCommitment } from './radar/commitment-request.ts'
+import { RANK_RULE_VERSION } from './radar/ranker.ts'
+import {
+  countRankingSessions, ignoreSymbol, latestRankingSnapshot, listIgnoredSymbols, unignoreSymbol,
+} from './db/radar-ranking-repository.ts'
 import { WheelService, WheelServiceError, type WheelApiService } from './wheel/service.ts'
 import type {
   CreateWheelCycleRequest,
@@ -86,6 +96,50 @@ export interface MarketApiDependencies {
   wheelMarketReader?: AlpacaWheelReaderApi
   opportunityRadarEnabled?: boolean
   opportunityRadarService?: OpportunityRadarApiService
+  radarCommitmentService?: RadarCommitmentApiService
+  radarCandidateService?: RadarCandidateApiService
+}
+
+/**
+ * The commitment ledger behind the HTTP routes, injected so tests never touch the live
+ * database — the ledger is append-only, so a stray test write could not be undone.
+ */
+export interface RadarCandidateApiService {
+  readonly latest: () => ReturnType<typeof latestRankingSnapshot> | Promise<ReturnType<typeof latestRankingSnapshot>>
+  readonly countSessions: () => number | Promise<number>
+  readonly listIgnored: () => readonly string[] | Promise<readonly string[]>
+  readonly ignore: (symbol: string, at: string) => void | Promise<void>
+  readonly unignore: (symbol: string) => void | Promise<void>
+}
+
+export function createSqliteRadarCandidateService(
+  database: ReturnType<typeof getSignalDatabase>,
+): RadarCandidateApiService {
+  return Object.freeze({
+    latest: () => latestRankingSnapshot(database),
+    countSessions: () => countRankingSessions(database),
+    listIgnored: () => listIgnoredSymbols(database),
+    ignore: (symbol: string, at: string) => ignoreSymbol(database, symbol, at),
+    unignore: (symbol: string) => unignoreSymbol(database, symbol),
+  })
+}
+
+export interface RadarCommitmentApiService {
+  readonly list: (options: { readonly status?: 'OPEN' | 'CLOSED'; readonly asOf: string })
+    => readonly RadarCommitment[] | Promise<readonly RadarCommitment[]>
+  readonly create: (input: RecordCommitmentInput) => void | Promise<void>
+  readonly appendEvent: (input: AppendCommitmentEventInput) => void | Promise<void>
+}
+
+export function createSqliteRadarCommitmentService(
+  database: ReturnType<typeof getSignalDatabase>,
+): RadarCommitmentApiService {
+  return Object.freeze({
+    list: (options: { readonly status?: 'OPEN' | 'CLOSED'; readonly asOf: string }) =>
+      listCommitments(database, options),
+    create: (input: RecordCommitmentInput) => recordCommitment(database, input),
+    appendEvent: (input: AppendCommitmentEventInput) => appendCommitmentEvent(database, input),
+  })
 }
 
 export interface OpportunityRadarApiService {
@@ -215,6 +269,16 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
   const getSingleStockResearch = () => {
     if (!singleStockResearchService) singleStockResearchService = createSingleStockResearchService()
     return singleStockResearchService
+  }
+  let radarCandidateService = dependencies.radarCandidateService
+  const getRadarCandidates = () => {
+    radarCandidateService ??= createSqliteRadarCandidateService(getSignalDatabase())
+    return radarCandidateService
+  }
+  let radarCommitmentService = dependencies.radarCommitmentService
+  const getRadarCommitments = () => {
+    radarCommitmentService ??= createSqliteRadarCommitmentService(getSignalDatabase())
+    return radarCommitmentService
   }
   const getWheelService = () => {
     wheelService ??= new WheelService(new SqliteWheelRepository(getSignalDatabase()), () => new Date(now()))
@@ -379,6 +443,130 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
           writeJson(response, 200, { success: true, data: await loadSingleStockCached(symbol) })
         } catch (error) {
           writeSingleStockAnalysisError(response, error)
+        }
+      })
+
+      server.middlewares.use('/api/radar/candidates', async (request, response) => {
+        const originError = validateSettingsOrigin(request)
+        if (originError) {
+          writeApiError(response, 403, 'ORIGIN_FORBIDDEN', originError)
+          return
+        }
+        try {
+          const candidates = getRadarCandidates()
+          const ignoreRoute = parseRadarIgnoreRoute(request.url)
+
+          if (ignoreRoute) {
+            if (request.method !== 'POST' && request.method !== 'DELETE') {
+              writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '忽略只支持 POST 或 DELETE')
+              return
+            }
+            if (request.method === 'POST') {
+              const guardError = validateMutationRequest(request)
+              if (guardError) {
+                writeApiError(response, guardError.status, guardError.code, guardError.message)
+                return
+              }
+              await candidates.ignore(ignoreRoute.symbol, new Date(now()).toISOString())
+            } else {
+              await candidates.unignore(ignoreRoute.symbol)
+            }
+            writeJson(response, 200, { success: true, data: { ignoredSymbols: await candidates.listIgnored() } })
+            return
+          }
+
+          if (request.method !== 'GET') {
+            writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '候选名单只支持 GET 请求')
+            return
+          }
+          if (!hasExactMountedPath(request.url)) {
+            writeApiError(response, 404, 'NOT_FOUND', '接口不存在')
+            return
+          }
+          writeJson(response, 200, { success: true, data: {
+            // 显式 null：靠 JSON 丢掉 undefined 键，前端就分不清「没跑过」和「字段忘了给」
+            snapshot: (await candidates.latest()) ?? null,
+            forwardSessions: await candidates.countSessions(),
+            ignoredSymbols: await candidates.listIgnored(),
+            researchBoundary: RADAR_CANDIDATE_BOUNDARY,
+          } })
+        } catch (error) {
+          if (error instanceof RequestBodyError) {
+            writeApiError(response, error.status, 'INVALID_REQUEST', error.message)
+            return
+          }
+          writeApiError(response, 500, 'INTERNAL_ERROR', '读取候选名单失败，请稍后重试')
+        }
+      })
+
+      server.middlewares.use('/api/radar/commitments', async (request, response) => {
+        const originError = validateSettingsOrigin(request)
+        if (originError) {
+          writeApiError(response, 403, 'ORIGIN_FORBIDDEN', originError)
+          return
+        }
+        try {
+          const route = parseRadarCommitmentRoute(request.url, request.method)
+          const commitments = getRadarCommitments()
+          const instant = new Date(now())
+          const latestSessionDate = easternSessionDate(instant)
+
+          if (route.kind === 'LIST') {
+            if (request.method !== 'GET') {
+              writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '承诺列表只支持 GET 请求')
+              return
+            }
+            writeJson(response, 200, { success: true, data: {
+              commitments: await commitments.list({
+                ...(route.status === undefined ? {} : { status: route.status }),
+                asOf: latestSessionDate,
+              }),
+              researchBoundary: RADAR_RESEARCH_BOUNDARY,
+            } })
+            return
+          }
+
+          if (request.method !== 'POST') {
+            writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '承诺写入只支持 POST 请求')
+            return
+          }
+          const guardError = validateMutationRequest(request)
+          if (guardError) {
+            writeApiError(response, guardError.status, guardError.code, guardError.message)
+            return
+          }
+          const body = await readJsonBody(request, maxRequestBodyBytes)
+
+          if (route.kind === 'CREATE') {
+            const input = parseCreateCommitment(body, {
+              detector: 'rank-v1',
+              detectorVersion: RANK_RULE_VERSION,
+              committedAt: instant.toISOString(),
+              latestSessionDate,
+            })
+            await commitments.create(input)
+            const created = await findRadarCommitment(commitments, input.id, latestSessionDate)
+            if (!created) {
+              writeApiError(response, 500, 'INTERNAL_ERROR', '承诺已写入但读回失败')
+              return
+            }
+            writeJson(response, 201, { success: true, data: created })
+            return
+          }
+
+          await commitments.appendEvent(parseAppendEvent(body, {
+            commitmentId: route.id,
+            occurredAt: instant.toISOString(),
+            latestSessionDate,
+          }))
+          const updated = await findRadarCommitment(commitments, route.id, latestSessionDate)
+          if (!updated) {
+            writeApiError(response, 404, 'NOT_FOUND', '承诺不存在')
+            return
+          }
+          writeJson(response, 201, { success: true, data: updated })
+        } catch (error) {
+          writeRadarCommitmentError(response, error)
         }
       })
 
@@ -1590,6 +1778,104 @@ function writeOpportunityRadarError(response: import('node:http').ServerResponse
   else if (message === 'cursor is invalid') writeApiError(response, 400, 'INVALID_CURSOR', 'cursor 无效')
   else if (code === 'NOT_IMPLEMENTED') writeApiError(response, 501, code, '机会雷达服务尚未接线')
   else writeApiError(response, 500, 'INTERNAL_ERROR', '读取机会雷达失败，请稍后重试')
+}
+
+/**
+ * What the commitment ledger claims, stated on every read so the page cannot imply more.
+ *
+ * The ledger records and enforces a decision the user made; it does not assert that the
+ * decision was good, nor that the detector that surfaced the candidate has any edge.
+ */
+/** Stated on every candidate read, so the list cannot be mistaken for a recommendation. */
+const RADAR_CANDIDATE_BOUNDARY = '这份名单由固定规则机械排序，无人工挑选。'
+  + '它不表示这些股票会上涨，也不表示该规则已被证明具有择时优势——前向样本仍在累积。'
+
+const RADAR_RESEARCH_BOUNDARY = '承诺账本只记录并冻结你自己写下的规则与论点；'
+  + '它不表示该标的会上涨，也不表示筛选规则已被证明具有优势。'
+
+/** `/ignored/{symbol}` under the candidates mount; anything else falls through to the list. */
+function parseRadarIgnoreRoute(raw: string | undefined): { readonly symbol: string } | undefined {
+  const parsed = new URL(raw ?? '/', 'http://local.invalid')
+  const segments = parsed.pathname.split('/').filter(Boolean)
+  if (segments.length === 0 || segments[0] !== 'ignored') return undefined
+  if (segments.length !== 2) throw new RequestBodyError(404, '忽略接口不存在')
+  if (parsed.search) throw new RequestBodyError(400, '忽略请求不能包含查询参数')
+  let symbol: string
+  try { symbol = normalizeMarketSymbol(decodeURIComponent(segments[1] ?? '')) }
+  catch { throw new RequestBodyError(400, '市场代码格式无效') }
+  return { symbol }
+}
+
+type RadarCommitmentRoute =
+  | Readonly<{ kind: 'LIST'; status?: 'OPEN' | 'CLOSED' }>
+  | Readonly<{ kind: 'CREATE' }>
+  | Readonly<{ kind: 'EVENTS'; id: string }>
+
+function parseRadarCommitmentRoute(raw: string | undefined, method: string | undefined): RadarCommitmentRoute {
+  const requestTarget = raw ?? '/'
+  const rawPath = requestTarget.split(/[?#]/, 1)[0] ?? '/'
+  if (rawPath.includes('%') || rawPath.includes('//')) throw new RequestBodyError(400, '承诺路径无效')
+  const parsed = new URL(requestTarget, 'http://local.invalid')
+  if (parsed.hash) throw new RequestBodyError(400, '承诺请求不能包含片段')
+  const segments = parsed.pathname.split('/').filter(Boolean)
+
+  if (segments.length === 0 && method === 'POST') {
+    if (parsed.search) throw new RequestBodyError(400, '承诺写入不能包含查询参数')
+    return Object.freeze({ kind: 'CREATE' as const })
+  }
+  if (segments.length === 0) {
+    const status = parsed.searchParams.get('status')
+    if ([...parsed.searchParams.keys()].some((key) => key !== 'status')
+      || parsed.searchParams.getAll('status').length > 1) {
+      throw new RequestBodyError(400, '承诺列表包含未知或重复查询参数')
+    }
+    if (status !== null && status !== 'OPEN' && status !== 'CLOSED') {
+      throw new RequestBodyError(400, 'status 只支持 OPEN 或 CLOSED')
+    }
+    return Object.freeze(status === null ? { kind: 'LIST' as const } : { kind: 'LIST' as const, status })
+  }
+  if (parsed.search) throw new RequestBodyError(400, '承诺写入不能包含查询参数')
+  if (segments.length === 2 && segments[1] === 'events') {
+    return Object.freeze({ kind: 'EVENTS' as const, id: parseRadarCommitmentId(segments[0] ?? '') })
+  }
+  throw new RequestBodyError(404, '承诺接口不存在')
+}
+
+function parseRadarCommitmentId(raw: string): string {
+  let decoded: string
+  try { decoded = decodeURIComponent(raw) } catch { throw new RequestBodyError(400, '承诺 ID 无效') }
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(decoded)) throw new RequestBodyError(400, '承诺 ID 无效')
+  return decoded
+}
+
+async function findRadarCommitment(
+  service: RadarCommitmentApiService,
+  id: string,
+  asOf: string,
+): Promise<RadarCommitment | undefined> {
+  return (await service.list({ asOf })).find((commitment) => commitment.id === id)
+}
+
+function writeRadarCommitmentError(response: import('node:http').ServerResponse, error: unknown): void {
+  const message = error instanceof Error ? error.message : ''
+  if (error instanceof CommitmentRequestError) {
+    writeApiError(response, 400, 'INVALID_REQUEST', error.message, error.field)
+  } else if (error instanceof RequestBodyError) {
+    writeApiError(response, error.status, error.status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST', error.message)
+  } else if (/UNIQUE constraint|PRIMARY KEY/i.test(message)) {
+    // requestId 推出主键，所以这是重复提交而不是新承诺。账本不可删除，绝不再写一条。
+    writeApiError(response, 409, 'ALREADY_RECORDED', '这条承诺已经记录过了；账本不可修改，不会重复写入')
+  } else if (/already closed/i.test(message)) {
+    writeApiError(response, 409, 'ALREADY_CLOSED', '该承诺已平仓，不能再追加事件')
+  } else if (/FOREIGN KEY/i.test(message)) {
+    writeApiError(response, 404, 'NOT_FOUND', '承诺不存在')
+  } else if (/frozen|append-only/i.test(message)) {
+    writeApiError(response, 409, 'IMMUTABLE', '承诺一经确认即冻结，不能修改')
+  } else if (error instanceof Error && /required|must be|不能|必须/.test(message)) {
+    writeApiError(response, 400, 'INVALID_REQUEST', message)
+  } else {
+    writeApiError(response, 500, 'INTERNAL_ERROR', '写入承诺账本失败，请稍后重试')
+  }
 }
 
 function writeApiError(

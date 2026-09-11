@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
+import { RADAR_IGNORED_SYMBOL_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v25-radar-ignored-symbols.ts'
 import { SqliteSingleStockResearchRepository } from './single-stock-research-repository.ts'
 
 const observation = Object.freeze({
@@ -169,7 +170,8 @@ test('repairs an early v13 schema in place without losing research rows or advan
   assert.equal(database.prepare('SELECT symbol FROM single_stock_research_observations WHERE id = 7').get()?.symbol, 'AAPL')
   assert.equal(database.prepare(`SELECT excess_return_pct FROM single_stock_research_outcomes
     WHERE observation_id = 7 AND horizon = 5`).get()?.excess_return_pct, 4)
-  assert.equal(database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version, 21)
+  assert.equal(database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version,
+    LATEST_SCHEMA_VERSION, 'v13 修复不得自己推进版本号；这里跟随最新迁移常量，避免每加一个迁移就断')
   const runSql = String(database.prepare(`SELECT sql FROM sqlite_master
     WHERE type = 'table' AND name = 'single_stock_research_runs'`).get()?.sql)
   const observationSql = String(database.prepare(`SELECT sql FROM sqlite_master

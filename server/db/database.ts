@@ -11,6 +11,10 @@ import { applyOpportunityTrendMigration } from './migrations/v18-opportunity-tre
 import { applyTrendValidationMigration } from './migrations/v19-trend-validation.ts'
 import { applySignalOutcomeBenchmarkMigration } from './migrations/v20-signal-outcome-benchmark.ts'
 import { applyMarketBackgroundMigration } from './migrations/v21-market-background-history.ts'
+import { applyRadarCommitmentMigration } from './migrations/v22-radar-commitments.ts'
+import { applyRadarCommitmentCheckMigration } from './migrations/v23-radar-commitment-checks.ts'
+import { applyRadarRankingMigration } from './migrations/v24-radar-rankings.ts'
+import { applyRadarIgnoredSymbolMigration } from './migrations/v25-radar-ignored-symbols.ts'
 
 const DEFAULT_DB_PATH = fileURLToPath(new URL('../../data/signals.sqlite', import.meta.url))
 
@@ -436,6 +440,10 @@ export function migrateDatabase(db: DatabaseSync): void {
     applyTrendValidationMigration(db)
     applySignalOutcomeBenchmarkMigration(db)
     applyMarketBackgroundMigration(db)
+    applyRadarCommitmentMigration(db)
+    applyRadarCommitmentCheckMigration(db)
+    applyRadarRankingMigration(db)
+    applyRadarIgnoredSymbolMigration(db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

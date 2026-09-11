@@ -1,9 +1,10 @@
 # 机会雷达 Master Roadmap
 
 > 文档角色：机会雷达长期方向的单一事实来源（Single Source of Truth）  
-> 状态：长期路线已定义；Phase 1 工程 Slice 已完成，10 日可靠性等待由用户明确延期；Phase 5 Price-Only Trend 已完成 913-session 描述性验证，行业事实模板仍未开始  
+> 状态：Phase 1（SEC 临床）已按自身停止条件关闭（2026-09-11）；Phase 5 Price-Only Trend 已完成 913-session 描述性验证但择时超额≈0，日更已停、代码保留为验证流程模板；当前在建为 `rank-v1` 横截面排名器与承诺账本  
 > 更新规则：阶段开始、阶段结束、范围变化或关键假设被证伪时更新  
-> 当前执行子计划：[Phase 1 — Shadow Clinical Catalyst Radar](./opportunity-radar-phase-1.plan.md)
+> 当前执行子计划：无活跃 Phase。在建能力为 `rank-v1` 机械筛选器 + 承诺账本（见 CLAUDE.md「命令」节）
+> 已关闭：[Phase 1 Feasibility Decision](./opportunity-radar-phase-1-feasibility-decision.md)
 
 ## 1. 为什么需要这份总路线图
 
@@ -135,7 +136,7 @@ flowchart TD
 | 阶段 | 用户结果 | 主要能力 | 状态 |
 |---|---|---|---|
 | Phase 0 | 明确机会雷达为何存在，以及它与其他工作区的边界 | 北极星、指标、架构原则、阶段治理 | 已完成 |
-| Phase 1 | 用户可以信任一个临床催化候选是真实、可追溯的 | SEC Clinical Shadow Pipeline、候选行情、只读页面 | Slice A、B、C 已实现；10 个交易日可靠性验收延期，不阻塞后续本地开发 |
+| Phase 1 | 用户可以信任一个临床催化候选是真实、可追溯的 | SEC Clinical Shadow Pipeline、候选行情、只读页面 | **STOPPED（2026-09-11）**：2,965 份 filing 产出 0 条候选，`exhibit_url` 全 NULL，实盘路径从未解析 Exhibit 99.1。见 [feasibility decision](./opportunity-radar-phase-1-feasibility-decision.md) |
 | Phase 2 | 用户能在仍有研究价值时收到少量低噪声临床催化提醒 | 同事件族来源补强、提醒状态机、本机通知 | 未开始 |
 | Phase 3 | 用户能发现多种重大公司级突发变化，而不降低可信度 | 模板逐个扩展、多源事件聚类、跨模板排序 | 未开始 |
 | Phase 4 | 即使事件源漏报或延迟，系统也能从异常行情反查原因 | 限定 universe Market-First Scanner、Fusion | 未开始/受实时数据依赖阻塞 |

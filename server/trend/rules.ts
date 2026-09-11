@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-
+import { stableHash, stableStringify } from '../lib/stable-hash.ts'
 import type { TrendDimension } from './domain.ts'
 
 export const TREND_RULE_VERSION = 'price-trend-shadow-v1' as const
@@ -54,23 +53,8 @@ export function hashTrendSnapshot(value: unknown): string {
   return stableHash(value)
 }
 
-export function stableHash(value: unknown): string {
-  return createHash('sha256').update(stableStringify(value)).digest('hex')
-}
+export { stableHash }
 
-function stableStringify(value: unknown): string {
-  return JSON.stringify(sortJsonValue(value))
-}
-
-function sortJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortJsonValue)
-  if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.entries(value as Readonly<Record<string, unknown>>)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, nested]) => [key, sortJsonValue(nested)]),
-  )
-}
 
 function deepFreeze<T>(value: T): T {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value

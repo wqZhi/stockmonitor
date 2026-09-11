@@ -7,7 +7,7 @@
     "dev": "node --import tsx scripts/dev.ts",
     "dev:web": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --import tsx --test src/*.test.ts src/**/*.test.ts server/*.test.ts server/**/*.test.ts scripts/*.test.ts",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"server/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "report:shadow": "node --import tsx scripts/shadow-canary-report.ts",
     "shadow:worker": "node --import tsx scripts/shadow-worker.ts",
     "health:shadow": "node --import tsx scripts/shadow-health.ts",
@@ -21,7 +21,9 @@
     "opportunity:soak": "node --import tsx scripts/opportunity-soak.ts",
     "backfill:benchmark": "node --import tsx scripts/backfill-outcome-benchmarks.ts",
     "report:benchmark": "node --import tsx scripts/outcome-benchmark-report.ts",
-    "replay:votes": "node --import tsx scripts/vote-replay-report.ts"
+    "replay:votes": "node --import tsx scripts/vote-replay-report.ts",
+    "radar:rank": "node --import tsx scripts/radar-rank.ts",
+    "radar:check": "node --import tsx scripts/radar-exit-check.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

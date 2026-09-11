@@ -4,6 +4,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
+import { RADAR_IGNORED_SYMBOL_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v25-radar-ignored-symbols.ts'
 import {
   claimShadowSchedulerLease,
   claimShadowSchedulerRun,
@@ -53,7 +54,7 @@ test('open configures a bounded busy timeout and migrations remain idempotent', 
   const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as unknown as Array<{ version: number }>
 
   assert.equal(timeout.timeout, 5_000)
-  assert.deepEqual(versions.map(({ version }) => version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+  assert.deepEqual(versions.map(({ version }) => version), Array.from({ length: LATEST_SCHEMA_VERSION }, (_, index) => index + 1))
 })
 
 test('v5 upgrades a stale v4 scheduler schema sequentially without duplicate-column races', () => {

@@ -4,6 +4,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
+import { RADAR_IGNORED_SYMBOL_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v25-radar-ignored-symbols.ts'
 import {
   getLatestCompletedSchedulerShadowState,
   getLatestShadowState,
@@ -192,7 +193,7 @@ test('scheduler history ignores dashboard rows and incomplete scheduler runs', (
 test('database records the additive migration versions', () => {
   const db = openSignalDatabase(':memory:')
   const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as unknown as Array<{ version: number }>
-  assert.deepEqual(versions.map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+  assert.deepEqual(versions.map((row) => row.version), Array.from({ length: LATEST_SCHEMA_VERSION }, (_, index) => index + 1))
 })
 
 test('migrates an existing v2 shadow table before writing new evaluations', () => {

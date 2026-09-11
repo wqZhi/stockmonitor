@@ -11,6 +11,12 @@ import { WatchlistBar } from './components/WatchlistBar'
 import { WatchlistManager } from './components/WatchlistManager'
 import { WheelWorkspace } from './components/wheel/WheelWorkspace'
 import { OpportunityRadarWorkspace } from './components/opportunity/OpportunityRadarWorkspace'
+import { RadarAttentionBar } from './components/opportunity/RadarAttentionBar'
+import { RadarCandidateList } from './components/opportunity/RadarCandidateList'
+import { RadarCommitmentPanel } from './components/opportunity/RadarCommitmentPanel'
+import { useRadarCandidates } from './hooks/useRadarCandidates'
+import { useRadarCommitments } from './hooks/useRadarCommitments'
+import { easternSessionDate } from './lib/eastern-session'
 import type { ChartRange } from './api/dashboard'
 import { useDashboardData } from './hooks/useDashboardData'
 import { usePersonalizationData } from './hooks/usePersonalizationData'
@@ -19,8 +25,6 @@ import { shouldRequestSingleStockResearch, useSingleStockResearch } from './hook
 import { useWatchlistData } from './hooks/useWatchlistData'
 import { useWheelData } from './hooks/useWheelData'
 import { useWheelMarketData } from './hooks/useWheelMarketData'
-import { useOpportunityRadarData } from './hooks/useOpportunityRadarData'
-import { useTrendRadarData } from './hooks/useTrendRadarData'
 import type { WheelStrategy } from './api/wheel'
 import {
   readAppWorkspace,
@@ -34,11 +38,9 @@ import {
   type RefreshIntervalMs,
 } from './lib/preferences'
 import { isCoreAssetId, normalizeMarketSymbol, type CoreAssetId, type MarketSymbol, type SectorId } from './types'
-import { openOpportunityAnalysis } from './lib/opportunity-navigation'
 
 function App() {
   const opportunityRadarEnabled = import.meta.env?.VITE_ENABLE_OPPORTUNITY_RADAR === 'true'
-  const opportunityTrendEnabled = import.meta.env?.VITE_ENABLE_OPPORTUNITY_TREND === 'true'
   const [selectedSymbol, setSelectedSymbol] = useState<MarketSymbol>(() => normalizeMarketSymbol('QQQ'))
   const [selectedSector, setSelectedSector] = useState<SectorId>('price')
   const [range, setRange] = useState<ChartRange>('1D')
@@ -51,16 +53,17 @@ function App() {
   })
   const [refreshIntervalMs, setRefreshIntervalMs] = useState<RefreshIntervalMs>(readRefreshIntervalMs)
   const [wheelStrategy, setWheelStrategy] = useState<WheelStrategy>('CASH_SECURED_PUT')
-  const [radarActionStatus, setRadarActionStatus] = useState<Readonly<Record<string, string | undefined>>>({})
-  const [radarActionError, setRadarActionError] = useState<Readonly<Record<string, string | undefined>>>({})
   const isWheel = workspace === 'wheel'
   const isRadar = workspace === 'radar'
   const dashboard = useDashboardData(refreshIntervalMs, shouldRequestDashboardForWorkspace(workspace))
   const watchlist = useWatchlistData(!isWheel)
   const wheel = useWheelData(selectedSymbol, isWheel)
   const wheelMarket = useWheelMarketData(selectedSymbol, wheelStrategy, isWheel)
-  const opportunityRadar = useOpportunityRadarData(isRadar && opportunityRadarEnabled)
-  const trendRadar = useTrendRadarData(isRadar && opportunityRadarEnabled && opportunityTrendEnabled)
+  // 承诺账本不依赖筛选器或 SEC 管线：它只记录用户自己写下的规则，没有统计声明，
+  // 所以只要在雷达页就可用，不受 opportunityRadarEnabled 之外的开关影响。
+  const radarCommitments = useRadarCommitments({ enabled: isRadar && opportunityRadarEnabled })
+  const radarCandidates = useRadarCandidates({ enabled: isRadar && opportunityRadarEnabled })
+  const [commitmentDraft, setCommitmentDraft] = useState<{ ticker: string; entryPrice: number }>()
   const personalization = usePersonalizationData(selectedSymbol, !isWheel && !isRadar && mode === 'personalized' && isCoreAssetId(selectedSymbol))
   const selectedAsset: CoreAssetId = isCoreAssetId(selectedSymbol) ? selectedSymbol : 'QQQ'
   const assets = dashboard.data?.assets ?? []
@@ -114,18 +117,6 @@ function App() {
   const changeRefreshInterval = (nextIntervalMs: RefreshIntervalMs) => {
     setRefreshIntervalMs(nextIntervalMs)
     saveRefreshIntervalMs(nextIntervalMs)
-  }
-
-  const addRadarTickerToWatchlist = async (opportunityId: string, ticker: string) => {
-    setRadarActionStatus((current) => ({ ...current, [opportunityId]: undefined }))
-    setRadarActionError((current) => ({ ...current, [opportunityId]: undefined }))
-    try {
-      await watchlist.add(ticker)
-      setRadarActionStatus((current) => ({ ...current, [opportunityId]: `${ticker} 已加入现有自选。` }))
-    } catch (error) {
-      setRadarActionError((current) => ({ ...current, [opportunityId]: error instanceof Error ? error.message : '无法加入现有自选' }))
-      throw error
-    }
   }
 
   if (isWheel) {
@@ -197,51 +188,51 @@ function App() {
           onModeChange={changeMode}
           onWorkspaceChange={changeWorkspace}
           onOpenSettings={() => setSettingsOpen(true)}
-          loading={opportunityRadar.loading}
+          loading={radarCommitments.loading}
           opportunityRadarEnabled={opportunityRadarEnabled}
-          opportunityTrendEnabled={opportunityTrendEnabled}
         />
         <main className="dashboard-shell">
           <OpportunityRadarWorkspace
-            status={opportunityRadar.status}
-            items={opportunityRadar.items}
-            closedItems={opportunityRadar.closedItems}
-            trendStatus={trendRadar.status}
-            trendItems={trendRadar.items}
-            trendClosedItems={trendRadar.closedItems}
-            trendDetail={trendRadar.detail}
-            trendEnabled={opportunityTrendEnabled}
-            historyLoading={opportunityRadar.historyLoading || trendRadar.historyLoading}
-            closedError={[opportunityRadar.closedError, trendRadar.closedError].filter(Boolean).join('；') || undefined}
-            loading={opportunityRadar.loading || trendRadar.loading}
-            error={[opportunityRadar.error, trendRadar.error].filter(Boolean).join('；') || undefined}
-            stale={opportunityRadar.stale || trendRadar.stale}
-            detail={opportunityRadar.detail}
-            detailLoading={opportunityRadar.detailLoading}
-            detailError={opportunityRadar.detailError}
-            watchlistSymbols={(watchlist.data?.items ?? []).map((item) => item.symbol)}
-            actionStatusById={radarActionStatus}
-            actionErrorById={radarActionError}
-            feedbackPending={opportunityRadar.feedbackPending}
-            feedbackStatus={opportunityRadar.feedbackStatus}
-            feedbackError={opportunityRadar.feedbackError}
-            watchlistMutationPending={watchlist.mutationLoading}
-            onRefresh={() => { void opportunityRadar.refresh(); void trendRadar.refresh() }}
-            onOpenDetail={(id) => void opportunityRadar.openDetail(id)}
-            onOpenTrendDetail={(id) => void trendRadar.openDetail(id)}
-            onCloseDetail={() => { opportunityRadar.closeDetail(); trendRadar.closeDetail() }}
-            onAddToWatchlist={addRadarTickerToWatchlist}
-            onOpenFullAnalysis={(opportunityId, ticker, watched) => openOpportunityAnalysis(
-              { watched, opportunityId, ticker },
-              {
-                add: addRadarTickerToWatchlist,
-                navigate: (nextTicker) => {
-                  setSelectedSymbol(normalizeMarketSymbol(nextTicker))
-                  changeWorkspace('advanced')
-                },
-              },
-            )}
-            onFeedback={opportunityRadar.submitFeedback}
+            latestSessionDate={easternSessionDate()}
+            ruleVersion="rank-v1"
+            forwardSamples={radarCandidates.data?.forwardSessions ?? 0}
+            forwardSampleThreshold={100}
+          />
+          <RadarAttentionBar
+            commitments={radarCommitments.commitments}
+            onOpenCommitments={() => {
+              document.getElementById('radar-commitments-title')?.scrollIntoView({ behavior: 'smooth' })
+            }}
+          />
+          <RadarCandidateList
+            data={radarCandidates.data}
+            loading={radarCandidates.loading}
+            error={radarCandidates.error}
+            ignoredSymbols={radarCandidates.data?.ignoredSymbols ?? []}
+            onRefresh={() => { void radarCandidates.refresh() }}
+            onIgnore={(symbol) => { void radarCandidates.ignore(symbol).catch(() => undefined) }}
+            onRecordCommitment={(candidate) => setCommitmentDraft({
+              ticker: candidate.symbol, entryPrice: candidate.closePrice,
+            })}
+            onOpenFullAnalysis={(symbol) => {
+              setSelectedSymbol(normalizeMarketSymbol(symbol))
+              changeWorkspace('advanced')
+            }}
+          />
+          <RadarCommitmentPanel
+            commitments={radarCommitments.commitments}
+            researchBoundary={radarCommitments.researchBoundary}
+            loading={radarCommitments.loading}
+            error={radarCommitments.error}
+            submitting={radarCommitments.submitting}
+            submitError={radarCommitments.submitError}
+            submitField={radarCommitments.submitField}
+            submitStatus={radarCommitments.submitStatus}
+            latestSessionDate={easternSessionDate()}
+            draft={commitmentDraft}
+            onRefresh={() => { void radarCommitments.refresh() }}
+            onCreate={radarCommitments.create}
+            onAppendEvent={radarCommitments.appendEvent}
           />
         </main>
         <SettingsDrawer

@@ -33,6 +33,8 @@ const COMMANDS: Readonly<Record<DevChildName, DevCommand>> = {
   REPORT: { command: 'node', args: ['shadow-report.ts'] },
   RESEARCH: { command: 'node', args: ['single-stock-research.ts'] },
   TREND: { command: 'node', args: ['opportunity-trend.ts'] },
+  RADAR_CHECK: { command: 'node', args: ['radar-exit-check.ts'] },
+  RADAR_RANK: { command: 'node', args: ['radar-rank.ts'] },
 }
 const OFF_HOURS_NOW = () => new Date('2026-08-02T12:00:00.000Z')
 
@@ -176,7 +178,9 @@ test('runs health and report as non-overlapping noncritical one-shot commands', 
   await stopping
 })
 
-test('runs the price Trend one-shot once after close when its independent flag is enabled', async () => {
+// 价格趋势日更已停：913-session 验证的择时超额≈0，且那 20 只标的全是今天还活着的半导体，
+// 生存偏差顺风仍无成绩。CLI 保留供随时回放，但不再每日调度。
+test('价格趋势日更不再被调度，即使开关仍然打开', async () => {
   const web = fakeChild('WEB')
   const shadow = fakeChild('SHADOW')
   const trend = fakeChild('TREND')
@@ -201,9 +205,8 @@ test('runs the price Trend one-shot once after close when its independent flag i
   })
   await supervisor.start()
   await supervisor.runMaintenance()
-  assert.deepEqual(spawned.filter(({ name }) => name === 'TREND').map(({ args }) => args), [
-    ['opportunity-trend.ts', '--date=2026-08-21'],
-  ])
+  assert.deepEqual(spawned.filter(({ name }) => name === 'TREND'), [],
+    'trendEnabled 为 true 也不应再拉起日更；停掉的是调度，不是开关')
   const stopping = supervisor.stop()
   trend.exit.resolve(0)
   other.exit.resolve(0)
@@ -622,7 +625,9 @@ test('research feature flag disables the automatic one-shot without affecting we
   await stopping
 })
 
-test('supervises the opportunity worker only when the radar flag is on, restarting it like shadow', async () => {
+// SEC 临床管线已按 Phase 1 停止条件关闭（见 docs/plans/opportunity-radar-phase-1-feasibility-decision.md）：
+// 2,965 份 filing 产出 0 条候选，exhibit_url 全 NULL，实盘路径从未解析过 Exhibit 99.1。
+test('SEC 临床 worker 不再被托管，即使机会雷达开关仍然打开', async () => {
   const web = fakeChild('WEB')
   const shadow = fakeChild('SHADOW')
   const firstRadar = fakeChild('OPPORTUNITY')
@@ -648,20 +653,17 @@ test('supervises the opportunity worker only when the radar flag is on, restarti
   })
 
   await supervisor.start()
-  assert.deepEqual(spawned, ['WEB', 'SHADOW', 'OPPORTUNITY'])
+  assert.deepEqual(spawned, ['WEB', 'SHADOW'],
+    '机会雷达开关打开也不应拉起 SEC 轮询；引擎与数据保留，重开需要新的 decision 记录')
 
-  firstRadar.exit.resolve(1)
-  await firstRadar.exit.promise
-  await Promise.resolve()
-  restart?.()
-  assert.deepEqual(spawned, ['WEB', 'SHADOW', 'OPPORTUNITY', 'OPPORTUNITY'])
+  void firstRadar
+  void restart
 
   const stopping = supervisor.stop()
-  secondRadar.exit.resolve(0)
   shadow.exit.resolve(0)
   web.exit.resolve(0)
   await stopping
-  assert.deepEqual(secondRadar.signals, ['SIGTERM'])
+  assert.deepEqual(secondRadar.signals, [], '从未拉起的子进程不该收到停止信号')
 })
 
 test('leaves the opportunity worker unspawned when the radar flag is off', async () => {

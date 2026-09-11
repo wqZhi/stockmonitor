@@ -147,6 +147,15 @@ button { cursor: pointer; }
 .quick-asset-tabs button:focus-visible { outline: 2px solid #2d66e5; outline-offset: 2px; }
 .quick-asset-add { color: #78849a !important; }
 .quick-asset-source { color: #78849a; font-size: 11px; }
+/* Watchlist entry point shares the source row — plain text buttons, so it reads as a utility
+   strip rather than a second tab bar competing with the three cards below. */
+.quick-watchlist-inline { display: inline-flex; align-items: center; gap: 2px; }
+.quick-watchlist-inline button {
+  padding: 4px 9px; color: #5b6a80; background: transparent; border: 1px solid transparent;
+  border-radius: 7px; font-size: 12px; font-weight: 700;
+}
+.quick-watchlist-inline button:hover { color: #2d66e5; background: #eaf0fb; }
+.quick-watchlist-inline button:focus-visible { outline: 2px solid #2d66e5; outline-offset: 2px; }
 
 /* --- 三张标的卡 --- */
 .quick-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -1157,3 +1166,108 @@ button { cursor: pointer; }
 .adv-audit dt { color: #78849a; font-size: 11px; }
 .adv-audit dd { margin: 0; color: #3c4a5f; font-size: 12px; line-height: 1.5; }
 .adv-audit code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+
+/* 机会雷达 · 承诺账本 */
+.radar-commitments { display: grid; gap: 14px; margin-top: 26px; padding-top: 22px; border-top: 1px solid #dbe2ec; }
+.radar-commitments-header { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.radar-commitments-header h2 { margin: 8px 0 0; color: #273448; font-size: 18px; }
+.radar-commitments-header p { max-width: 62ch; margin: 5px 0 0; color: #778498; font-size: 11px; line-height: 1.6; }
+.radar-commitment-form { display: grid; gap: 12px; padding: 18px; background: #fff; border: 1px solid #dbe2ec; border-radius: 10px; }
+.radar-commitment-form h3 { margin: 0; color: #263449; font-size: 15px; }
+.radar-commitment-freeze-notice { margin: 0; padding: 9px 10px; color: #695a35; background: #fff9e9; border-left: 3px solid #d6ad48; border-radius: 5px; font-size: 10px; line-height: 1.6; }
+.radar-commitment-freeze-notice strong { color: #735a1d; }
+.radar-commitment-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 10px; }
+.radar-commitment-form label, .radar-commitment-actions label { display: grid; gap: 4px; color: #6c7b90; font-size: 10px; font-weight: 700; }
+.radar-commitment-form input, .radar-commitment-form select, .radar-commitment-form textarea,
+.radar-commitment-actions input, .radar-commitment-actions select {
+  padding: 8px 9px; color: #273448; background: #fbfcfe; border: 1px solid #cfd8e5; border-radius: 6px; font: inherit; font-size: 11px;
+}
+.radar-commitment-form textarea { resize: vertical; }
+.radar-commitment-textarea small { color: #8792a3; font-size: 9px; font-weight: 600; }
+.radar-commitment-exit { display: grid; gap: 10px; margin: 0; padding: 13px; border: 1px solid #e5eaf1; border-radius: 8px; }
+.radar-commitment-exit legend { padding: 0 5px; color: #35445a; font-size: 11px; font-weight: 800; }
+.radar-commitment-exit-notice { margin: 0; color: #7a5c26; font-size: 10px; line-height: 1.6; }
+.radar-commitment-form > button[type="submit"] { justify-self: start; min-height: 38px; padding: 9px 18px; color: #fff; background: #315fae; border: 1px solid #315fae; border-radius: 7px; font-size: 11px; font-weight: 800; }
+.radar-commitment-form > button[type="submit"]:disabled { color: #718096; background: #eef1f5; border-color: #dfe4eb; }
+.radar-commitment-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.radar-commitment-item { padding: 16px 18px; background: #fff; border: 1px solid #dbe2ec; border-left: 3px solid #6f87b2; border-radius: 9px; }
+.radar-commitment-item > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.radar-commitment-item h4 { display: inline; margin: 0; color: #263449; font-size: 17px; }
+.radar-commitment-item > header span { margin-left: 8px; color: #536176; font-size: 11px; font-weight: 700; }
+.radar-commitment-item > header small { display: block; margin-top: 5px; color: #8792a3; font-size: 9px; }
+.radar-commitment-status { padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.radar-commitment-status.status-open { color: #17663e; background: #e4f5eb; }
+.radar-commitment-status.status-closed { color: #536176; background: #edf1f6; }
+.radar-commitment-thesis, .radar-commitment-invalidation { margin: 9px 0 0; padding: 9px 10px; background: #f7f9fc; border-radius: 6px; color: #35445a; font-size: 11px; line-height: 1.6; }
+.radar-commitment-thesis strong, .radar-commitment-invalidation strong { display: block; margin-bottom: 3px; color: #6c7b90; font-size: 9px; }
+.radar-commitment-invalidation { background: #fff9e9; }
+.radar-commitment-events { display: grid; gap: 5px; margin: 11px 0 0; padding: 10px 0 0; border-top: 1px solid #edf0f4; list-style: none; }
+.radar-commitment-events li { display: flex; flex-wrap: wrap; gap: 8px; color: #68768a; font-size: 10px; }
+.radar-commitment-events time { color: #3e4e64; font-weight: 700; }
+.radar-commitment-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); align-items: end; gap: 9px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #edf0f4; }
+.radar-commitment-actions button { min-height: 36px; padding: 8px 11px; color: #fff; background: #315fae; border: 1px solid #315fae; border-radius: 7px; font-size: 10px; font-weight: 800; }
+.radar-commitment-actions .secondary-button { color: #315fae; background: #f5f8fd; border-color: #cbd9ef; }
+.radar-commitment-history summary, .radar-commitment-form-wrap > summary { color: #315fae; cursor: pointer; font-size: 12px; font-weight: 750; }
+.radar-commitment-form-wrap { padding: 12px 16px; background: #fff; border: 1px solid #dbe2ec; border-radius: 10px; }
+.radar-commitment-form-wrap[open] { padding-bottom: 18px; }
+.radar-commitment-form-wrap[open] > summary { margin-bottom: 12px; }
+.radar-commitment-form-wrap .radar-commitment-form { padding: 0; background: none; border: none; }
+.radar-commitment-history .radar-commitment-list { margin-top: 10px; }
+@media (max-width: 900px) { .radar-commitments-header { flex-direction: column; align-items: stretch; } }
+
+/* 机会雷达 · 规则状态角卡 */
+.opportunity-radar-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 22px 24px; background: #fff; border: 1px solid #dbe2ec; border-radius: 10px; }
+.opportunity-radar-hero h1 { margin: 0; color: #1e2a3c; font-size: 26px; }
+.opportunity-radar-hero > div > p { max-width: 60ch; margin: 7px 0 0; color: #6e7b8f; font-size: 12px; line-height: 1.6; }
+.opportunity-radar-data-time { color: #8792a3 !important; font-size: 11px !important; }
+.opportunity-rule-badge { display: grid; gap: 4px; min-width: 260px; max-width: 320px; padding: 12px 14px; background: #fff9e9; border: 1px solid #ead8a1; border-radius: 8px; }
+.opportunity-rule-badge strong { color: #7a5c26; font-size: 12px; letter-spacing: .02em; }
+.opportunity-rule-badge span { color: #8a7340; font-size: 10px; line-height: 1.6; }
+@media (max-width: 900px) { .opportunity-radar-hero { flex-direction: column; } .opportunity-rule-badge { max-width: none; } }
+
+/* 机会雷达 · 今日候选 */
+.radar-candidates { display: grid; gap: 12px; margin-top: 18px; }
+.radar-candidate-funnel { margin: 0; padding: 10px 12px; color: #536176; background: #f2f5fa; border-radius: 7px; font-size: 11px; line-height: 1.7; }
+.radar-candidate-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.radar-candidate-filters button { padding: 7px 13px; color: #536176; background: #fff; border: 1px solid #dbe2ec; border-radius: 999px; font-size: 11px; font-weight: 750; }
+.radar-candidate-filters button[aria-pressed="true"] { color: #fff; background: #315fae; border-color: #315fae; }
+.radar-candidate-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* 指标带用 max-content 贴紧，剩余空间留给最后一列把按钮推到右缘：
+   justify-content:start 会把整行挤到左边，右侧空出半屏死区。 */
+.radar-candidate-row { display: grid; grid-template-columns: 30px minmax(96px,132px) max-content 1fr; align-items: center; gap: 16px; padding: 10px 14px; background: #fff; border: 1px solid #dbe2ec; border-radius: 9px; }
+.radar-candidate-rank { color: #8792a3; font-size: 17px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.radar-candidate-identity { display: grid; gap: 3px; min-width: 0; }
+.radar-candidate-identity strong { color: #263449; font-size: 16px; }
+.radar-candidate-identity span { color: #778498; font-size: 10px; }
+/* 固定六列并给每列上限：auto-fit 在宽屏上会把六个读数摊成一条稀疏的横带，
+   数字之间离得越远越难比较。 */
+.radar-candidate-metrics { display: grid; grid-template-columns: repeat(6,minmax(74px,96px)); gap: 6px; margin: 0; }
+.radar-candidate-metrics > div { min-width: 0; padding: 6px 7px; background: #f7f9fc; border-radius: 6px; }
+.radar-candidate-metrics dt { color: #8792a3; font-size: 8px; }
+.radar-candidate-metrics dd { margin: 2px 0 0; color: #35445a; font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
+/* 三个按钮横排：竖排让每行高到 150px，25 行就是 4 屏，扫不动。 */
+.radar-candidate-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.radar-candidate-actions button { min-height: 30px; padding: 6px 10px; color: #fff; background: #315fae; border: 1px solid #315fae; border-radius: 6px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.radar-candidate-actions .secondary-button { color: #315fae; background: #f5f8fd; border-color: #cbd9ef; }
+.radar-candidate-boundary { margin: 0; color: #8792a3; font-size: 10px; line-height: 1.6; }
+@media (max-width: 1240px) { .radar-candidate-row { grid-template-columns: 30px 1fr; } .radar-candidate-metrics, .radar-candidate-actions { grid-column: 1 / -1; } .radar-candidate-metrics { grid-template-columns: repeat(auto-fit,minmax(74px,1fr)); } .radar-candidate-actions { justify-content: flex-start; } }
+
+/* 机会雷达 · 需要你处理（无事时整块不渲染） */
+.radar-attention { margin-top: 16px; padding: 14px 16px; background: #fff5f5; border: 1px solid #efcaca; border-left: 4px solid #c0554f; border-radius: 9px; }
+.radar-attention > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 9px; }
+.radar-attention h2 { margin: 0; color: #7d2f2f; font-size: 14px; }
+.radar-attention > header span { color: #a06a6a; font-size: 11px; font-weight: 750; }
+.radar-attention ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.radar-attention li { display: grid; grid-template-columns: minmax(52px,auto) minmax(84px,auto) 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; background: #fff; border: 1px solid #f0d6d6; border-radius: 7px; }
+.radar-attention li strong { color: #263449; font-size: 13px; }
+.radar-attention-kind { padding: 3px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; white-space: nowrap; color: #913535; background: #fff0f0; }
+.radar-attention-review_overdue .radar-attention-kind { color: #7a5c26; background: #fff4d9; }
+.radar-attention-detail { min-width: 0; color: #6e7b8f; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.radar-attention li button { min-height: 30px; padding: 6px 12px; color: #fff; background: #c0554f; border: 1px solid #c0554f; border-radius: 6px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+@media (max-width: 800px) { .radar-attention li { grid-template-columns: 1fr auto; } .radar-attention-detail { grid-column: 1 / -1; } }
+
+/* 63 日为负：不靠颜色单独承载信息——同时有 title 与屏幕阅读器文本 */
+.radar-candidate-metrics > div.is-fading { background: #fff4d9; }
+.radar-candidate-metrics > div.is-fading dd { color: #8a5a12; }
+.radar-candidate-note { margin: 0; padding: 9px 12px; color: #7a5c26; background: #fff9e9; border-left: 3px solid #d6ad48; border-radius: 6px; font-size: 10px; line-height: 1.7; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

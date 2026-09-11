@@ -5,6 +5,8 @@ import test from 'node:test'
 import type { DashboardApiResponse } from '../src/api/dashboard.ts'
 import { loadRuleConfig, type RuleConfig, type RuleConfigPatch } from './config/rules.ts'
 import {
+  createSqliteRadarCandidateService,
+  createSqliteRadarCommitmentService,
   createSqliteSingleStockResearchService,
   marketApiPlugin,
   type MarketApiDependencies,
@@ -1077,4 +1079,150 @@ test('default single-stock research service reads the v13 ledger, caps observati
   assert.equal(data.latestObservations.length, 40)
   assert.deepEqual(data.summaries.horizons.map(({ horizon }) => horizon), ['5d', '20d'])
   database.close()
+})
+
+// ---- 机会雷达承诺账本 ----
+
+const SAME_ORIGIN = { host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173', 'content-type': 'application/json' }
+const COMMIT_BODY = {
+  requestId: 'req-01HQZX9K2M4P',
+  ticker: 'MU',
+  protocol: 'LONG',
+  entrySessionDate: '2026-09-11',
+  entryPrice: 977.41,
+  thesis: '内存周期仍在加速，同业同步确认',
+  invalidation: '合约价格连续两季下行',
+  exitRule: { kind: 'BELOW_SMA', sessions: 50, consecutive: 3 },
+  reviewIntervalDays: 90,
+}
+
+function makeRadarCommitmentHarness() {
+  const database = openSignalDatabase(':memory:')
+  const service = createSqliteRadarCommitmentService(database)
+  return {
+    database,
+    harness: createHarness({
+      radarCommitmentService: service,
+      now: () => Date.parse('2026-09-11T20:30:00.000Z'),
+    }),
+  }
+}
+
+test('承诺写入后可读回，状态由事件推导', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  const created = await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY), SAME_ORIGIN)
+  assert.equal(created.status, 201)
+  const commitment = (created.body.data as Record<string, unknown>)
+  assert.equal(commitment.ticker, 'MU')
+  assert.equal(commitment.status, 'OPEN')
+  assert.deepEqual(commitment.exitRule, { kind: 'BELOW_SMA', sessions: 50, consecutive: 3 })
+
+  const listed = await harness.invoke('/api/radar/commitments', 'GET', undefined, SAME_ORIGIN)
+  assert.equal(listed.status, 200)
+  const data = listed.body.data as { commitments: readonly unknown[]; researchBoundary: string }
+  assert.equal(data.commitments.length, 1)
+  assert.match(data.researchBoundary, /不表示该标的会上涨/)
+})
+
+test('重复提交同一 requestId 返回 409，不在不可删除的账本里多写一条', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY), SAME_ORIGIN)
+  const again = await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY), SAME_ORIGIN)
+  assert.equal(again.status, 409)
+  assert.equal((again.body.error as Record<string, unknown>).code, 'ALREADY_RECORDED')
+
+  const listed = await harness.invoke('/api/radar/commitments', 'GET', undefined, SAME_ORIGIN)
+  assert.equal((listed.body.data as { commitments: readonly unknown[] }).commitments.length, 1)
+})
+
+test('HTTP 拒绝 EXIT_RULE_TRIGGERED——界面不能声称系统做过没做的检查', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY), SAME_ORIGIN)
+  const id = 'commit-MU-2026-09-11-' + '0'.repeat(0)
+  const listed = await harness.invoke('/api/radar/commitments', 'GET', undefined, SAME_ORIGIN)
+  const realId = ((listed.body.data as { commitments: readonly Record<string, unknown>[] }).commitments[0]).id as string
+  assert.ok(realId.startsWith('commit-MU-2026-09-11-'), `意外的 ID 形态: ${realId} (${id})`)
+
+  const rejected = await harness.invoke(`/api/radar/commitments/${realId}/events`, 'POST',
+    JSON.stringify({ kind: 'EXIT_RULE_TRIGGERED' }), SAME_ORIGIN)
+  assert.equal(rejected.status, 400)
+  assert.equal((rejected.body.error as Record<string, unknown>).field, 'kind')
+})
+
+test('复核与平仓可追加；平仓后再追加返回 409', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY), SAME_ORIGIN)
+  const listed = await harness.invoke('/api/radar/commitments', 'GET', undefined, SAME_ORIGIN)
+  const id = ((listed.body.data as { commitments: readonly Record<string, unknown>[] }).commitments[0]).id as string
+
+  const reviewed = await harness.invoke(`/api/radar/commitments/${id}/events`, 'POST',
+    JSON.stringify({ kind: 'REVIEW', thesisState: 'WEAKENED', note: '估值扩张' }), SAME_ORIGIN)
+  assert.equal(reviewed.status, 201)
+  assert.equal((reviewed.body.data as Record<string, unknown>).status, 'OPEN')
+
+  const closed = await harness.invoke(`/api/radar/commitments/${id}/events`, 'POST',
+    JSON.stringify({ kind: 'CLOSED', price: 1400 }), SAME_ORIGIN)
+  assert.equal((closed.body.data as Record<string, unknown>).status, 'CLOSED')
+
+  const after = await harness.invoke(`/api/radar/commitments/${id}/events`, 'POST',
+    JSON.stringify({ kind: 'REVIEW', thesisState: 'HOLDS' }), SAME_ORIGIN)
+  assert.equal(after.status, 409)
+  assert.equal((after.body.error as Record<string, unknown>).code, 'ALREADY_CLOSED')
+})
+
+test('缺失效条件、未知字段、错误方法与跨站请求各自被拒', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  const missing = await harness.invoke('/api/radar/commitments', 'POST',
+    JSON.stringify({ ...COMMIT_BODY, invalidation: '  ' }), SAME_ORIGIN)
+  assert.equal(missing.status, 400)
+  assert.equal((missing.body.error as Record<string, unknown>).field, 'invalidation')
+
+  const unknown = await harness.invoke('/api/radar/commitments', 'POST',
+    JSON.stringify({ ...COMMIT_BODY, positionSize: 20000 }), SAME_ORIGIN)
+  assert.equal((unknown.body.error as Record<string, unknown>).field, 'positionSize')
+
+  assert.equal((await harness.invoke('/api/radar/commitments', 'DELETE', undefined, SAME_ORIGIN)).status, 405)
+  assert.equal((await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY),
+    { ...SAME_ORIGIN, 'sec-fetch-site': 'cross-site' })).status, 403)
+  assert.equal((await harness.invoke('/api/radar/commitments', 'POST', JSON.stringify(COMMIT_BODY),
+    { host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173' })).status, 415)
+})
+
+test('未知承诺路径返回 404，未知查询参数返回 400', async () => {
+  const { harness } = makeRadarCommitmentHarness()
+  assert.equal((await harness.invoke('/api/radar/commitments/abc/unknown', 'POST', '{}', SAME_ORIGIN)).status, 404)
+  assert.equal((await harness.invoke('/api/radar/commitments?limit=5', 'GET', undefined, SAME_ORIGIN)).status, 400)
+  assert.equal((await harness.invoke('/api/radar/commitments?status=MAYBE', 'GET', undefined, SAME_ORIGIN)).status, 400)
+})
+
+test('忽略可写可撤销，并随候选名单一起返回', async () => {
+  const database = openSignalDatabase(':memory:')
+  const harness = createHarness({
+    radarCandidateService: createSqliteRadarCandidateService(database),
+    now: () => Date.parse('2026-09-11T20:30:00.000Z'),
+  })
+
+  const initial = await harness.invoke('/api/radar/candidates', 'GET', undefined, SAME_ORIGIN)
+  assert.deepEqual((initial.body.data as { ignoredSymbols: readonly string[] }).ignoredSymbols, [])
+  assert.equal((initial.body.data as { snapshot: unknown }).snapshot, null,
+    '从未跑过名单必须是显式 null，不能靠 JSON 丢键')
+
+  const ignored = await harness.invoke('/api/radar/candidates/ignored/MU', 'POST', '{}', SAME_ORIGIN)
+  assert.deepEqual((ignored.body.data as { ignoredSymbols: readonly string[] }).ignoredSymbols, ['MU'])
+
+  const restored = await harness.invoke('/api/radar/candidates/ignored/MU', 'DELETE', undefined, SAME_ORIGIN)
+  assert.deepEqual((restored.body.data as { ignoredSymbols: readonly string[] }).ignoredSymbols, [],
+    '忽略必须可撤销，否则按钮太贵没人敢按')
+})
+
+test('忽略拒绝非法代码、错误方法与跨站请求', async () => {
+  const harness = createHarness({
+    radarCandidateService: createSqliteRadarCandidateService(openSignalDatabase(':memory:')),
+    now: () => Date.parse('2026-09-11T20:30:00.000Z'),
+  })
+  assert.equal((await harness.invoke('/api/radar/candidates/ignored/not%20a%20symbol', 'POST', '{}', SAME_ORIGIN)).status, 400)
+  assert.equal((await harness.invoke('/api/radar/candidates/ignored/MU/extra', 'POST', '{}', SAME_ORIGIN)).status, 404)
+  assert.equal((await harness.invoke('/api/radar/candidates/ignored/MU', 'PUT', '{}', SAME_ORIGIN)).status, 405)
+  assert.equal((await harness.invoke('/api/radar/candidates/ignored/MU', 'POST', '{}',
+    { ...SAME_ORIGIN, 'sec-fetch-site': 'cross-site' })).status, 403)
 })

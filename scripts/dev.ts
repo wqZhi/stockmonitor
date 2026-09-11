@@ -22,6 +22,8 @@ const SHADOW_REPORT_ENTRY = fileURLToPath(new URL('./shadow-canary-report.ts', i
 const SINGLE_STOCK_RESEARCH_ENTRY = fileURLToPath(new URL('./single-stock-research.ts', import.meta.url))
 const OPPORTUNITY_TREND_ENTRY = fileURLToPath(new URL('./opportunity-trend.ts', import.meta.url))
 const OPPORTUNITY_WORKER_ENTRY = fileURLToPath(new URL('./opportunity-worker.ts', import.meta.url))
+const RADAR_EXIT_CHECK_ENTRY = fileURLToPath(new URL('./radar-exit-check.ts', import.meta.url))
+const RADAR_RANK_ENTRY = fileURLToPath(new URL('./radar-rank.ts', import.meta.url))
 
 const commands: Readonly<Record<DevChildName, DevCommand>> = Object.freeze({
   WEB: Object.freeze({ command: process.execPath, args: Object.freeze([VITE_ENTRY]) }),
@@ -48,6 +50,14 @@ const commands: Readonly<Record<DevChildName, DevCommand>> = Object.freeze({
   TREND: Object.freeze({
     command: process.execPath,
     args: Object.freeze(['--import', 'tsx', OPPORTUNITY_TREND_ENTRY]),
+  }),
+  RADAR_CHECK: Object.freeze({
+    command: process.execPath,
+    args: Object.freeze(['--import', 'tsx', RADAR_EXIT_CHECK_ENTRY]),
+  }),
+  RADAR_RANK: Object.freeze({
+    command: process.execPath,
+    args: Object.freeze(['--import', 'tsx', RADAR_RANK_ENTRY]),
   }),
 })
 

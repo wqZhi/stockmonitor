@@ -23,12 +23,23 @@
 
 ```bash
 npm run dev          # 唯一日常入口：Web + API + Shadow worker + 健康检查 + 机会雷达 worker（ENABLE_OPPORTUNITY_RADAR=true 时）
-npm test             # 848 tests（截至 2026-09-11）
+npm test             # 1016 tests（截至 2026-09-11）
 npm run build        # tsc -b && vite build
 npx tsc --noEmit     # 类型检查
 ```
 
+> `test` 脚本里的 glob **必须加引号**（`"src/**/*.test.ts"`）交给 node 自己展开。
+> 不加引号时 shell 把 `**` 当成 `*`，只匹配一层目录，`src/components/opportunity/`、
+> `src/features/wheel/`、`server/db/migrations/` 下的 11 个测试文件会静默不执行。
+
 排错：`npm run dev:web` / `shadow:worker` / `opportunity:worker` / `health:shadow` / `opportunity:soak`
+
+`npm run radar:rank`：跑一次 rank-v1 机械筛选并落库（`--dry-run` 只打印不写）。
+`npm run radar:check`：承诺账本出场规则每日检查。退出码 3 = 有承诺因缺行情未能检查，
+**数据不足不记为「未触发」**。两者都由 `npm run dev` 在收盘后自动各跑一次。
+
+**两个 radar CLI 不读 `OPPORTUNITY_DB_PATH`**（那是已停的 SEC/趋势两条线的库）。
+承诺、名单与 API 必须同库，否则 worker 检查的是空库而页面看着正常。有测试钉住。
 
 ## 结构
 
@@ -58,6 +69,13 @@ docs/testing/      TDD 与浏览器验收快照
 
 - ~~波动率没有 SELL 分支~~ / ~~breadth `inverted=true` 把宽度恶化记为买入证据~~ / ~~崩盘、熊市、泡沫顶、平静牛市全部输出 BUY 的恒真函数~~ → **v0.4（Phase 1）已修复**。
 - ~~`signal_outcomes` 没有基准列~~ → **v20（Phase 0）已修复**。`npm run report:benchmark` 查看超额收益。
+
+**已关闭的两条 detector**（数据与引擎保留，不再调度）：
+
+- **SEC 临床**（2026-09-11 STOP）：2,965 份 filing 产出 0 条候选，`exhibit_url` 全 NULL，
+  实盘路径从未解析 Exhibit 99.1。见 `docs/plans/opportunity-radar-phase-1-feasibility-decision.md`。
+- **价格趋势 Shadow**：913-session 验证择时超额≈0，且那 20 只标的全是今天还活着的半导体
+  （生存偏差顺风仍无成绩）。日更已停；replay/soak/report CLI 保留为验证流程模板。
 
 **仍然存在**：
 

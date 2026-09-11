@@ -48,26 +48,20 @@ test('header exposes Radar as a fifth workspace only while its feature flag is e
   }))
   assert.match(visible, /机会雷达/)
   assert.match(visible, /aria-pressed="true" class="is-active">机会雷达/)
-  assert.match(visible, /Shadow Mode/)
+  assert.match(visible, /本地研究/)
   assert.doesNotMatch(visible, /等待真实行情|状态未知/)
 })
 
-test('Radar header describes both enabled discovery channels', () => {
-  const catalystOnly = renderToStaticMarkup(createElement(Header, {
+// SEC 临床与价格趋势两条线都已停（见 docs/plans/opportunity-radar-phase-1-feasibility-decision.md）。
+// 标题栏必须说页面现在实际在做的事，而不是曾经接过什么源。
+test('Radar header states the current rule and that it is unvalidated', () => {
+  const markup = renderToStaticMarkup(createElement(Header, {
     workspace: 'radar', mode: 'quick', onWorkspaceChange: () => undefined,
     onModeChange: () => undefined, onOpenSettings: () => undefined, loading: false,
     opportunityRadarEnabled: true,
   }))
-  assert.match(catalystOnly, /仅 SEC 8-K\/6-K 临床 topline/)
-
-  const catalystAndTrend = renderToStaticMarkup(createElement(Header, {
-    workspace: 'radar', mode: 'quick', onWorkspaceChange: () => undefined,
-    onModeChange: () => undefined, onOpenSettings: () => undefined, loading: false,
-    opportunityRadarEnabled: true,
-    opportunityTrendEnabled: true,
-  }))
-  assert.match(catalystAndTrend, /SEC 临床 \+ 收盘后价格趋势/)
-  assert.doesNotMatch(catalystAndTrend, /仅 SEC/)
+  assert.match(markup, /rank-v1 机械筛选 · UNVALIDATED/)
+  assert.doesNotMatch(markup, /SEC|临床|价格趋势|Shadow Mode/, '已停掉的数据源与其措辞都不该留在标题栏')
 })
 
 test('Wheel header ignores dashboard state and reports its own read-only connection states', () => {

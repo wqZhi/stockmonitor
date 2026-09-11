@@ -16,7 +16,6 @@ interface HeaderProps {
   staleSince?: string
   wheelMarket?: WheelHeaderMarketState
   opportunityRadarEnabled?: boolean
-  opportunityTrendEnabled?: boolean
 }
 
 export interface WheelHeaderMarketState {
@@ -27,7 +26,7 @@ export interface WheelHeaderMarketState {
   readonly error?: string
 }
 
-export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWorkspaceChange, onOpenSettings, meta, loading, error, failedProviders, staleSince, wheelMarket, opportunityRadarEnabled = false, opportunityTrendEnabled = false }: HeaderProps) {
+export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWorkspaceChange, onOpenSettings, meta, loading, error, failedProviders, staleSince, wheelMarket, opportunityRadarEnabled = false }: HeaderProps) {
   const workspace = requestedWorkspace ?? mode
   const isWheel = workspace === 'wheel'
   const isRadar = workspace === 'radar'
@@ -39,12 +38,12 @@ export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWo
     ? failedProviders
     : (meta?.providers.filter((provider) => !provider.ok) ?? [])
   const updated = isRadar
-    ? '由机会页面独立更新'
+    ? '收盘后更新'
     : isWheel
     ? wheelMarket?.marketDataAt ? formatEastern(wheelMarket.marketDataAt) : '尚未获取行情'
     : meta ? formatEastern(meta.generatedAt) : '等待真实行情'
   const statusLabel = isRadar
-    ? 'Shadow Mode'
+    ? '本地研究'
     : isWheel
     ? wheelMarket?.loading
       ? '正在读取 Alpaca 只读行情'
@@ -98,7 +97,7 @@ export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWo
               : error ? 'status-dot-error' : meta?.status === 'live' ? 'status-dot-live' : 'status-dot-demo'}`} /> {statusLabel}
           </button>
           <span><i className="status-dot" /> {isRadar
-            ? opportunityTrendEnabled ? 'SEC 临床 + 收盘后价格趋势' : '仅 SEC 8-K/6-K 临床 topline'
+            ? 'rank-v1 机械筛选 · UNVALIDATED'
             : isWheel ? '不会提交订单' : meta?.marketSession ?? '状态未知'}</span>
           <span className="header-time">更新：{updated}</span>
           <button className="icon-button" aria-label="打开设置" onClick={onOpenSettings}>
