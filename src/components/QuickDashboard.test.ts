@@ -433,3 +433,45 @@ test('a series too short to measure still labels the period without inventing a 
   assert.match(html, />近 1 月</)
   assert.doesNotMatch(html, /本图振幅 NaN/)
 })
+
+test('the change log is capped to the factor list, and says how many it left out', () => {
+  const base = {
+    asset: 'SPY' as const, marketSession: '盘后', direction: 'BUY' as const, stage: 'WATCH' as const,
+    buyEvidence: 2, sellEvidence: 0, price: 700, ruleVersion: 'v0.4-mvp~5741c878',
+    marketDataAt: '2026-09-10T20:00:00.000Z',
+    outcomes: { '1d': { horizon: '1d' as const }, '3d': { horizon: '3d' as const }, '5d': { horizon: '5d' as const } },
+  }
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    onOpenHistory: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    changes: Array.from({ length: 7 }, (_, index) => ({
+      ...base, id: index + 1, loggedAt: `2026-09-10T20:${String(10 + index).padStart(2, '0')}:00.000Z`,
+    })),
+  }))
+
+  // Six rows against three factors left the left column ending 300px short.
+  assert.equal((html.match(/class="quick-changes"[\s\S]*?<\/ol>/)?.[0].match(/<li>/g) ?? []).length, 3)
+  assert.match(html, /还有 4 条 · 查看全部 →/)
+})
+
+test('a short day keeps the plain history link rather than claiming nothing was hidden', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    onOpenHistory: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    changes: [{
+      id: 1, asset: 'SPY', marketSession: '盘后', direction: 'BUY', stage: 'WATCH',
+      buyEvidence: 2, sellEvidence: 0, price: 700, ruleVersion: 'v0.4-mvp~5741c878',
+      loggedAt: '2026-09-10T23:10:00.000Z', marketDataAt: '2026-09-10T20:00:00.000Z',
+      outcomes: { '1d': { horizon: '1d' }, '3d': { horizon: '3d' }, '5d': { horizon: '5d' } },
+    }],
+  }))
+
+  assert.match(html, /查看历史记录 →/)
+  assert.doesNotMatch(html, /还有 \d+ 条/)
+})

@@ -361,6 +361,9 @@ function Sparkline({ points, tone }: { points: readonly SparkPoint[]; tone: 'up'
   )
 }
 
+/** Matches the three slots 今天最重要的因素 gets, so the two columns end together. */
+const QUICK_CHANGE_LIMIT = 3
+
 /** `v0.4-mvp~5741c878` → `v0.4`; the full string stays in the row's tooltip. */
 function shortRuleVersion(ruleVersion: string): string {
   return ruleVersion.split('-')[0]
@@ -371,14 +374,21 @@ function QuickChangeList({ entries, onOpenHistory }: { entries: readonly SignalL
   const today = latest ? easternDay(latest.loggedAt) : undefined
   const todayEntries = today === undefined ? [] : entries.filter((entry) => easternDay(entry.loggedAt) === today)
   const isToday = latest !== undefined && easternDay(new Date().toISOString()) === today
-  const visible = todayEntries.slice(0, 6)
+  // A log will always outrun a curated top-3, so it gets the same ceiling; letting it run
+  // to six left the left-hand column ending 300px short of this one.
+  const visible = todayEntries.slice(0, QUICK_CHANGE_LIMIT)
+  const hidden = todayEntries.length - visible.length
 
   return (
     <section className="quick-panel" aria-labelledby="quick-changes-title">
       <div className="quick-panel-heading">
         {/* Without the date "23:10" could be yesterday or last month. */}
         <h2 id="quick-changes-title">{isToday ? '今日变化' : `最近变化 · ${today}`}</h2>
-        {onOpenHistory && <button type="button" className="quick-panel-link" onClick={onOpenHistory}>查看历史记录 →</button>}
+        {onOpenHistory && (
+          <button type="button" className="quick-panel-link" onClick={onOpenHistory}>
+            {hidden > 0 ? `还有 ${hidden} 条 · 查看全部 →` : '查看历史记录 →'}
+          </button>
+        )}
       </div>
       {visible.length === 0
         ? <p className="quick-empty">尚无规则状态变化。系统只在状态真正切换时记录，不记录每次轮询。</p>
