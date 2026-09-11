@@ -94,7 +94,7 @@ npm run research:stocks -- --date=2026-08-17
 
 ## 本地数据与 API
 
-SQLite 当前迁移版本为 v17，保存信号、后续结果、Shadow 评估、自选、个性化 Paper Mode、单股 profile、独立前向研究账本、Wheel append-only 记录、机会雷达账本和 append-only Shadow 反馈。迁移是 additive 的；历史结果按规则和方法版本隔离，不覆写旧记录。
+SQLite 当前迁移版本为 v19，保存信号、后续结果、Shadow 评估、自选、个性化 Paper Mode、单股 profile、独立前向研究账本、Wheel append-only 记录、机会雷达账本和 append-only Shadow 反馈。迁移是 additive 的；历史结果按规则和方法版本隔离，不覆写旧记录。
 
 主要本地 API：
 
@@ -131,10 +131,12 @@ npm test
 npm run build
 ```
 
-截至 2026-08-21，完整测试 `npm test` 为 593/593 通过，`npx tsc --noEmit`、`npm run build`、`npm audit` 均通过。机会雷达 Slice C 另用真实浏览器在 1440、1180、375px 视口验收，确认第五工作区、四维 TGTX 卡片、ACTIVE/CLOSED 读取、筛选、详情 Drawer、SEC 官方链接、键盘关闭与移动端布局可用。
+截至 2026-09-10，完整测试 `npm test` 为 672/672 通过，`npx tsc --noEmit`、`npm run build`、`npm audit` 均通过。机会雷达 Slice C 另用真实浏览器在 1440、1180、375px 视口验收，确认第五工作区、四维 TGTX 卡片、ACTIVE/CLOSED 读取、筛选、详情 Drawer、SEC 官方链接、键盘关闭与移动端布局可用。
 
 ## 文档职责
 
+- [`CLAUDE.md`](CLAUDE.md)：代理与新会话的开工约定；规则版本隔离、additive 迁移、已知引擎缺陷清单。任何改动前先读。
+- [`docs/plans/core-engine-rework.plan.md`](docs/plans/core-engine-rework.plan.md)：核心六板块引擎与个股决策线的单一事实来源；Phase 0–5、门槛与范围边界。与机会雷达 roadmap 平行，互不覆盖。
 - [`docs/plans/opportunity-radar-master-roadmap.md`](docs/plans/opportunity-radar-master-roadmap.md)：机会雷达长期方向的单一事实来源；定义北极星、Phase 0–6、进入/退出门槛、停止条件和 roadmap 治理。开始任何机会雷达工作前先读此文件，再读当前 Active Phase 计划。
 - [`docs/plans/opportunity-radar-phase-1.plan.md`](docs/plans/opportunity-radar-phase-1.plan.md)：机会雷达 Phase 1 的当前实施计划；只覆盖 SEC Clinical Shadow Radar 的 Slice A/B/C。
 - [`docs/PRD-market-signal-radar-v1.1.md`](docs/PRD-market-signal-radar-v1.1.md)：当前产品目标、边界和长期验收标准。
