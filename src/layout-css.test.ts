@@ -50,12 +50,12 @@ test('the 1680px breakpoint removes the fixed dashboard width cap', () => {
   assert.doesNotMatch(dashboardRule, /(?:^|;)\s*(?:max-)?width\s*:\s*\d+(?:\.\d+)?px\b/)
 })
 
-test('the 1680px breakpoint keeps the enlarged 290px primary chart', () => {
+test('the 1680px breakpoint keeps the enlarged 345px primary chart', () => {
   const wideCss = findWideMediaBlock(stylesheet)
   const chartRule = findRule(wideCss, '.chart-frame')
   const chartHeight = pixelValue(chartRule, 'height')
 
-  assert.equal(chartHeight, 290)
+  assert.equal(chartHeight, 345)
 })
 
 test('the wide-screen enhancement preserves the dashboard width while allowing a responsive Wheel workspace', () => {

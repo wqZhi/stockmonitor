@@ -296,9 +296,13 @@ button { cursor: pointer; }
 .primary-workspace { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(390px, .92fr); gap: 16px; align-items: stretch; }
 .chart-panel { padding: 17px 18px 13px; min-height: 456px; overflow: hidden; }
 .chart-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.chart-title-row { display: flex; align-items: center; gap: 9px; color: #7b8695; font-size: 11px; }
+.chart-title-row { display: flex; align-items: baseline; gap: 9px; color: #7b8695; font-size: 11px; }
 .chart-title-row h2 { margin: 0 3px 0 0; color: #202938; font-size: 16px; letter-spacing: -.02em; }
-.chart-header p { margin: 7px 0 0; color: #697689; font-size: 11px; } .chart-header p strong { margin-left: 5px; color: #245ed8; }
+.chart-title-row > strong { color: #1b2637; font-size: 19px; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+.chart-change { font-size: 12px; font-weight: 750; }
+.chart-change-up { color: #19844e; } .chart-change-down { color: #bf5d25; } .chart-change-neutral { color: #718096; }
+.chart-title-row em { padding: 1px 6px; color: #8b640d; background: #fff5dc; border-radius: 9px; font-size: 9px; font-style: normal; font-weight: 700; }
+.chart-ohlc { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; color: #8592a4; font-size: 11px; font-variant-numeric: tabular-nums; }
 .range-picker { display: flex; padding: 3px; background: #f1f4f8; border-radius: 6px; }
 .range-picker button { padding: 5px 9px; color: #788497; background: transparent; border: 0; border-radius: 4px; font-size: 11px; font-weight: 750; }
 .range-picker button.is-active { color: #205dde; background: #fff; box-shadow: 0 1px 3px rgba(37, 52, 79, .13); }
@@ -315,7 +319,7 @@ button { cursor: pointer; }
 .legend-setup { border: 2px solid #d48a0b; background: #fff; }
 .legend-confirmed { border: 2px solid #16834c; background: #20a562; }
 .chart-signal-legend .legend-invalidated { color: #c74444; }
-.chart-frame { position: relative; height: 223px; margin-top: 5px; }
+.chart-frame { position: relative; height: 265px; margin-top: 5px; }
 .chart-frame svg { width: calc(100% - 38px); height: 100%; overflow: visible; }
 .chart-grid { stroke: #e9edf3; stroke-width: 1; }
 .chart-price { fill: none; stroke: #2765e7; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
@@ -332,11 +336,15 @@ button { cursor: pointer; }
 .signal-marker-tooltip { position: absolute; left: 20px; top: -9px; width: max-content; padding: 5px 8px; color: #fff; background: #17243a; border: 1px solid #fff; border-radius: 4px; font-size: 10px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .signal-marker-tooltip.is-left { right: 20px; left: auto; }
 .signal-marker:hover .signal-marker-tooltip, .signal-marker:focus-visible .signal-marker-tooltip { opacity: 1; }
-.price-scale { position: absolute; top: 12px; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; color: #7b8798; font-size: 10px; }
+/* Each label is placed at the height its own value projects to, so the scale, the grid
+   lines and the price line are one coordinate system rather than three. */
+.price-scale { position: absolute; inset: 0; pointer-events: none; color: #7b8798; font-size: 10px; font-variant-numeric: tabular-nums; }
+.price-scale span { position: absolute; right: 0; transform: translateY(-50%); }
 .volatility-chart { min-height: 122px; margin-top: 8px; padding-top: 9px; border-top: 1px solid #edf0f4; }
 .volatility-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .subplot-title { display: flex; align-items: center; color: #455368; font-size: 11px; font-weight: 750; }
 .subplot-title strong { margin-left: 8px; color: #245ed8; font-variant-numeric: tabular-nums; }
+.subplot-title em { margin-left: 7px; color: #8a95a7; font-size: 9px; font-style: normal; font-weight: 600; }
 .volatility-trend { margin-left: 8px; padding: 2px 6px; border-radius: 9px; font-size: 8px; font-weight: 750; }
 .volatility-trend-easing { color: #23724b; background: #eaf7ef; }
 .volatility-trend-rising { color: #a05e10; background: #fff2dc; }
@@ -344,11 +352,21 @@ button { cursor: pointer; }
 .volatility-range { color: #7e8a9a; font-size: 9px; font-variant-numeric: tabular-nums; }
 .volatility-explainer { display: flex; flex-wrap: wrap; gap: 3px 10px; margin: 5px 0 2px; color: #68768a; font-size: 9px; line-height: 1.45; }
 .volatility-explainer span { color: #909aaa; }
-.volatility-chart svg { width: 100%; height: 66px; overflow: visible; }
+.volatility-frame { position: relative; }
+.volatility-frame .price-scale span { font-size: 9px; }
+.volatility-chart svg { width: calc(100% - 38px); height: 66px; overflow: visible; }
 .chart-volatility { fill: none; stroke: #5276c8; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
-.chart-axis { display: flex; justify-content: space-between; padding-right: 34px; color: #8792a2; font-size: 10px; }
-.contribution-comparison { margin-top: 10px; padding: 10px 12px; border: 1px solid #dfe6f0; border-radius: 7px; background: #f8faff; }
-.comparison-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Same rule for time: a label sits above the bar it names, not at an even slice of the row. */
+.chart-axis { position: relative; height: 14px; margin-right: 38px; color: #8792a2; font-size: 10px; font-variant-numeric: tabular-nums; }
+.chart-axis span { position: absolute; white-space: nowrap; }
+.chart-axis .axis-middle { transform: translateX(-50%); }
+.chart-axis .axis-end { transform: translateX(-100%); }
+.contribution-comparison { margin-top: 10px; padding: 0 12px; border: 1px solid #e4eaf3; border-radius: 7px; background: #fbfcfe; }
+.contribution-comparison > summary { display: flex; align-items: center; gap: 9px; padding: 9px 0; cursor: pointer; }
+.contribution-comparison > summary em { margin-left: auto; color: #4b6a9e; font-size: 9px; font-style: normal; font-weight: 700; }
+.contribution-comparison[open] > summary { border-bottom: 1px solid #eaeff6; }
+.contribution-comparison > :last-child { padding-bottom: 11px; }
+.comparison-heading { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 9px; }
 .comparison-heading > div { display: flex; align-items: center; gap: 8px; }
 .comparison-heading strong { color: #293649; font-size: 11px; }
 .comparison-heading span { padding: 2px 6px; color: #8b640d; background: #fff5dc; border-radius: 9px; font-size: 9px; font-weight: 750; }
@@ -360,7 +378,7 @@ button { cursor: pointer; }
 .comparison-progress span { color: #728096; font-size: 9px; }
 .comparison-progress strong { color: #22324a; font-size: 11px; font-variant-numeric: tabular-nums; }
 .contribution-comparison .comparison-next-batch { color: #7a6328; font-size: 9px; }
-.history-signal-toggle { margin-left: auto; padding: 2px 7px; border: 1px solid #d5deeb; border-radius: 9px; background: #fff; color: #586b86; font: inherit; cursor: pointer; }
+.history-signal-toggle { padding: 2px 7px; border: 1px solid #d5deeb; border-radius: 9px; background: #fff; color: #586b86; font: inherit; cursor: pointer; }
 .history-signal-toggle:hover { border-color: #9fb3d4; color: #2d5da8; }
 .comparison-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 7px 0 6px; }
 .comparison-results div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 8px; border-right: 1px solid #e3e8f0; }
@@ -772,7 +790,7 @@ button { cursor: pointer; }
   .chart-title-row h2 { font-size: 18px; }
   .chart-series-legend { font-size: 11px; }
   .chart-series-legend em, .chart-signal-legend, .volatility-trend { font-size: 10px; }
-  .chart-frame { height: 290px; margin-top: 8px; }
+  .chart-frame { height: 345px; margin-top: 8px; }
   .price-scale, .chart-axis { font-size: 11px; }
   .subplot-title { font-size: 12px; }
   .volatility-range, .volatility-explainer { font-size: 10px; }
@@ -1069,7 +1087,8 @@ button { cursor: pointer; }
 .adv-condition-down h3 { color: #c74444; }
 
 .adv-chart-body { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 20px; align-items: start; }
-.adv-price-evidence { padding: 14px 16px; background: #f7f9fc; border: 1px solid #e4e9f1; border-radius: 10px; }
+/* A reading rail for the chart, not a card competing with it. */
+.adv-price-evidence { padding: 2px 0 0 20px; border-left: 1px solid #eceff4; }
 .adv-price-evidence h3 { margin: 0 0 12px; color: #3c4a5f; font-size: 12px; }
 .adv-price-evidence dl { display: grid; gap: 13px; margin: 0; }
 .adv-price-evidence dt { color: #78849a; font-size: 11px; }

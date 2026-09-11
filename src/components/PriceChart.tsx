@@ -46,7 +46,7 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
     ? '价格（每5分钟收盘）'
     : chart.latestPointPartial ? '价格（日线；今日未收盘）' : '价格（日线收盘）'
   const vwapSeriesLabel = intraday ? '当日平均成交价（VWAP）' : '最新 K 线成交均价（VWAP）'
-  const volatilityTitle = intraday ? '近1小时波动程度（年化）' : '20日波动程度（年化）'
+  const volatilityTitle = intraday ? '近1小时实现波动率（年化）' : '20日实现波动率（年化）'
   const volatilityMethod = intraday
     ? '每5分钟更新；开盘后需积累约1小时数据'
     : chart.latestPointPartial ? '按完整日线收盘计算；今日未收盘，不计入20日波动率' : '按每日收盘计算'
@@ -57,12 +57,18 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
         <div>
           <div className="chart-title-row">
             <h2 id="chart-title">{asset.id} · {range === '1D' ? '5分钟' : '日线'}</h2>
+            <strong>{formatChartValue(chart.summary?.close)}</strong>
+            <span className={`chart-change chart-change-${asset.changeDirection}`}>{asset.change}</span>
+            {chart.latestPointPartial && <em>未收盘</em>}
+          </div>
+          <p className="chart-ohlc">
             <span>开 {formatChartValue(chart.summary?.open)}</span>
             <span>高 {formatChartValue(chart.summary?.high)}</span>
             <span>低 {formatChartValue(chart.summary?.low)}</span>
-            <span>{chart.latestPointPartial ? '现' : '收'} {formatChartValue(chart.summary?.close)}</span>
-          </div>
-          <p>{vwapSeriesLabel}<strong>{formatChartValue(chart.latestVwap)}</strong></p>
+            {/* A 0.7% day fills the whole panel; without this the chart reads as violent. */}
+            <span>振幅 {formatPercent(chart.summary?.amplitudePct)}</span>
+            <span>VWAP {formatChartValue(chart.latestVwap)}</span>
+          </p>
         </div>
         <div className="range-picker" aria-label="图表时间范围">
           {RANGES.map((item) => (
@@ -111,14 +117,9 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
         <>
           <div className="chart-frame">
             <svg viewBox="0 0 800 238" preserveAspectRatio="none" role="img" aria-label={`${asset.id} ${RANGE_LABELS[range]}价格与成交均价曲线`}>
-              <defs>
-                <linearGradient id="priceFill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor="#2d66e8" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#2d66e8" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[35, 75, 115, 155, 195].map((y) => <line className="chart-grid" key={y} x1="0" x2="800" y1={y} y2={y} />)}
-              <path d={`${chart.pricePath} L800,224 L0,224 Z`} fill="url(#priceFill)" />
+              {/* Grid lines and the labels beside them are both projected from the same ticks,
+                  so a label always sits on the height its price actually occupies. */}
+              {chart.priceTicks.map((tick) => <line className="chart-grid" key={tick.text} x1="0" x2="800" y1={tick.y} y2={tick.y} />)}
               <g>
                 <title>{priceSeriesLabel}</title>
                 <path d={chart.pricePath} className="chart-price" />
@@ -164,12 +165,17 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
                 )
               })}
             </div>
-            <div className="price-scale">{chart.scale.map((value) => <span key={value}>{value}</span>)}</div>
+            <div className="price-scale" aria-hidden="true">
+              {chart.priceTicks.map((tick) => (
+                <span key={tick.text} style={{ top: `${(tick.y / 238) * 100}%` }}>{tick.text}</span>
+              ))}
+            </div>
           </div>
           <div className="volatility-chart">
             <div className="volatility-heading">
               <div className="subplot-title">
                 {volatilityTitle}
+                <em>风险背景，不表示涨跌方向</em>
                 <strong>{formatPercent(chart.latestVolatility)}</strong>
                 {chart.volatilityTrend && (
                   <span className={`volatility-trend volatility-trend-${chart.volatilityTrend.toLowerCase()}`}>
@@ -188,16 +194,27 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
               <span>{volatilityMethod}；信号实际使用的波动率来源以证据详情为准。</span>
             </p>
             {chart.volatilityPath ? (
-              <svg viewBox="0 0 800 84" preserveAspectRatio="none" role="img" aria-label={`${asset.id} ${volatilityTitle}图`}>
-                {[16, 40, 64].map((y) => <line className="chart-grid" key={y} x1="0" x2="800" y1={y} y2={y} />)}
-                <g>
-                  <title>{`${volatilityTitle}：只表示价格抖动大小，不预测涨跌方向`}</title>
-                  <path d={chart.volatilityPath} className="chart-volatility" />
-                </g>
-              </svg>
+              <div className="volatility-frame">
+                <svg viewBox="0 0 800 84" preserveAspectRatio="none" role="img" aria-label={`${asset.id} ${volatilityTitle}图`}>
+                  {chart.volatilityTicks.map((tick) => <line className="chart-grid" key={tick.text} x1="0" x2="800" y1={tick.y} y2={tick.y} />)}
+                  <g>
+                    <title>{`${volatilityTitle}：只表示价格抖动大小，不预测涨跌方向`}</title>
+                    <path d={chart.volatilityPath} className="chart-volatility" />
+                  </g>
+                </svg>
+                <div className="price-scale" aria-hidden="true">
+                  {chart.volatilityTicks.map((tick) => (
+                    <span key={tick.text} style={{ top: `${(tick.y / 84) * 100}%` }}>{tick.text}%</span>
+                  ))}
+                </div>
+              </div>
             ) : <div className="subplot-empty">样本不足，暂不绘制</div>}
           </div>
-          <div className="chart-axis">{chart.axisLabels.map((label) => <span key={label.key}>{label.text}</span>)}</div>
+          <div className="chart-axis">
+            {chart.axisLabels.map((label) => (
+              <span key={label.key} className={`axis-${label.anchor}`} style={{ left: `${label.x}%` }}>{label.text}</span>
+            ))}
+          </div>
           {comparison && <ContributionComparisonSummary comparison={comparison} />}
         </>
       ) : (
@@ -220,10 +237,16 @@ function ContributionComparisonSummary({ comparison }: { comparison: Contributio
   const nextCohortMonth = comparison.contributions === 0 && comparison.cohortStartedAt
     ? formatNextCohortMonth(comparison.cohortStartedAt)
     : undefined
+  // Audit layer, not price evidence: one line by default, the rest on demand.
   return (
-    <section className="contribution-comparison" aria-labelledby="comparison-title">
+    <details className="contribution-comparison">
+      <summary>
+        <strong>买点验证</strong>
+        <span>{statusLabel}</span>
+        <b>成熟样本 {comparison.maturedSampleCount ?? 0} / {comparison.requiredSamples}</b>
+        <em>查看验证详情</em>
+      </summary>
       <div className="comparison-heading">
-        <div><strong id="comparison-title">买点验证</strong><span>{statusLabel}</span></div>
         <b>{formatComparisonCohort(comparison)}</b>
       </div>
       <div className="comparison-progress" aria-label="买点验证进度">
@@ -245,7 +268,7 @@ function ContributionComparisonSummary({ comparison }: { comparison: Contributio
         <p className="comparison-next-batch">{`首个完整月度基准批次从 ${nextCohortMonth}开始。`}</p>
       )}
       <small>前向记录，非历史回填 · 同额月度额外资金 · BUY+CONFIRMED 后下一交易日开盘 · 双方统一 5 bps 滑点 · 未投入资金按现金计入 · {formatComparisonWindow(comparison)} · 规则 {comparison.ruleVersion}</small>
-    </section>
+    </details>
   )
 }
 
@@ -287,18 +310,39 @@ interface ChartModel {
   readonly pricePath?: string
   readonly vwapPath?: string
   readonly volatilityPath?: string
-  readonly scale: readonly string[]
+  readonly priceTicks: readonly ChartTick[]
+  readonly volatilityTicks: readonly ChartTick[]
   readonly latestVwap?: number
   readonly latestVolatility?: number
   readonly volatilityRange?: { readonly low: number; readonly high: number }
   readonly volatilityTrend?: VolatilityTrend
-  readonly summary?: { readonly open: number; readonly high: number; readonly low: number; readonly close: number }
-  readonly axisLabels: readonly { readonly key: string; readonly text: string }[]
+  readonly summary?: {
+    readonly open: number
+    readonly high: number
+    readonly low: number
+    readonly close: number
+    readonly amplitudePct: number
+  }
+  readonly axisLabels: readonly AxisLabel[]
   readonly markers: readonly ProjectedSignalMarker[]
   readonly latestPointPartial?: boolean
 }
 
 type VolatilityTrend = 'EASING' | 'STEADY' | 'RISING'
+
+/** `y` is in the subplot's own viewBox units, so grid lines and labels share one projection. */
+export interface ChartTick {
+  readonly text: string
+  readonly y: number
+}
+
+export interface AxisLabel {
+  readonly key: string
+  readonly text: string
+  /** Percentage of the plot width, taken from the label's own data index. */
+  readonly x: number
+  readonly anchor: 'start' | 'middle' | 'end'
+}
 
 interface ProjectedSignalMarker {
   readonly signal: SignalLogEntry
@@ -314,7 +358,7 @@ export function buildChartModel(
   range: ChartRange,
   signals: readonly SignalLogEntry[] = [],
 ): ChartModel {
-  if (points.length < 2) return { scale: [], axisLabels: [], markers: [] }
+  if (points.length < 2) return { priceTicks: [], volatilityTicks: [], axisLabels: [], markers: [] }
   const matchedSignals = signals
     .filter(isBuyChartSignal)
     .map((signal) => ({ signal, index: matchSignalIndex(points, range, signal.marketDataAt) }))
@@ -325,7 +369,10 @@ export function buildChartModel(
   ]
   const minimum = Math.min(...prices)
   const maximum = Math.max(...prices)
-  const padding = Math.max((maximum - minimum) * 0.12, maximum * 0.002)
+  // The floor only exists to keep a flat series from dividing by zero. At 0.2% of a $700
+  // price it was 1.42 on a 5-point range — more than half the domain was padding, and the
+  // line sat in the middle 60% of the panel.
+  const padding = Math.max((maximum - minimum) * 0.08, maximum * 0.0005)
   const low = minimum - padding
   const high = maximum + padding
   const pricePath = buildPath(points.map((point) => point.close), low, high, 218, 28)
@@ -368,7 +415,14 @@ export function buildChartModel(
     pricePath,
     vwapPath,
     volatilityPath,
-    scale: Array.from({ length: 5 }, (_, index) => (high - ((high - low) * index / 4)).toFixed(2)),
+    priceTicks: niceTicks(low, high).map((tick) => ({ text: tick.text, y: projectPrice(tick.value, low, high) })),
+    volatilityTicks: volatilityValues.length > 0
+      ? niceTicks(volatilityLow - volatilityPadding, volatilityHigh + volatilityPadding, 3)
+        .map((tick) => ({
+          text: tick.text,
+          y: projectVolatility(tick.value, volatilityLow - volatilityPadding, volatilityHigh + volatilityPadding),
+        }))
+      : [],
     latestVwap: last?.vwap,
     latestVolatility: volatilityEntries.at(-1)?.value,
     ...(volatilityValues.length > 0
@@ -377,12 +431,7 @@ export function buildChartModel(
           volatilityTrend: classifyVolatilityTrend(volatilityValues),
         }
       : {}),
-    summary: first && last ? {
-      open: first.open ?? first.close,
-      high: Math.max(...points.map((point) => point.high ?? point.close)),
-      low: Math.min(...points.map((point) => point.low ?? point.close)),
-      close: last.close,
-    } : undefined,
+    summary: first && last ? summarize(points, first, last) : undefined,
     axisLabels: axisLabels(points, range),
     markers: separateCollidingMarkers(projectedMarkers),
     ...(last?.partial ? { latestPointPartial: true } : {}),
@@ -391,6 +440,43 @@ export function buildChartModel(
 
 function projectPrice(price: number, low: number, high: number): number {
   return Number((218 - ((price - low) / (high - low)) * 190).toFixed(1))
+}
+
+function projectVolatility(value: number, low: number, high: number): number {
+  return Number((72 - ((value - low) / (high - low)) * 62).toFixed(1))
+}
+
+function summarize(points: readonly ChartPoint[], first: ChartPoint, last: ChartPoint) {
+  const high = Math.max(...points.map((point) => point.high ?? point.close))
+  const low = Math.min(...points.map((point) => point.low ?? point.close))
+  return {
+    open: first.open ?? first.close,
+    high,
+    low,
+    close: last.close,
+    amplitudePct: low === 0 ? 0 : ((high - low) / low) * 100,
+  }
+}
+
+const TICK_STEPS = [1, 2, 2.5, 5, 10] as const
+
+/**
+ * Ticks a person reads — 708 / 710 / 712 — instead of (high − low) / 4, which produces
+ * values like 706.35 and can land a tick within a rounding error of the VWAP line.
+ */
+export function niceTicks(low: number, high: number, target = 5): readonly { value: number; text: string }[] {
+  const span = high - low
+  if (!(span > 0) || !Number.isFinite(span)) return []
+  const rough = span / target
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const step = (TICK_STEPS.find((factor) => factor * magnitude >= rough) ?? 10) * magnitude
+  const values: number[] = []
+  for (let value = Math.ceil(low / step) * step; value <= high + step * 1e-9; value += step) {
+    values.push(Number(value.toFixed(8)))
+  }
+  const decimals = [0, 1, 2, 3, 4].find((places) =>
+    values.every((value) => Math.abs(Number(value.toFixed(places)) - value) < 1e-9)) ?? 2
+  return values.map((value) => ({ value, text: value.toFixed(decimals) }))
 }
 
 function separateCollidingMarkers(
@@ -501,18 +587,38 @@ function buildIndexedPath(
   }).join(' ')
 }
 
-function axisLabels(points: readonly ChartPoint[], range: ChartRange) {
+function axisLabels(points: readonly ChartPoint[], range: ChartRange): readonly AxisLabel[] {
   const formatter = new Intl.DateTimeFormat('zh-CN', range === '1D'
     ? { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }
     : { timeZone: 'America/New_York', month: '2-digit', day: '2-digit' })
+  const hourly = range === '1D' ? hourBoundaryIndices(points, formatter) : []
+  const indices = hourly.length >= 2 ? hourly : evenIndices(points)
+  return indices.map((index) => {
+    const x = (index / (points.length - 1)) * 100
+    return {
+      key: `${index}-${points[index].timestamp}`,
+      text: formatter.format(new Date(points[index].timestamp)),
+      x,
+      anchor: x < 4 ? 'start' as const : x > 96 ? 'end' as const : 'middle' as const,
+    }
+  })
+}
+
+/**
+ * Round hours plus the opening bar. Slicing the session into 8 equal parts instead gives
+ * 10:25 / 11:20 / 12:15 — a 55-minute grid nobody reads clock time on.
+ */
+function hourBoundaryIndices(points: readonly ChartPoint[], formatter: Intl.DateTimeFormat): readonly number[] {
+  const onTheHour = points.reduce<number[]>((kept, point, index) =>
+    formatter.format(new Date(point.timestamp)).endsWith(':00') ? [...kept, index] : kept, [])
+  return [0, ...onTheHour.filter((index) => index > 2)]
+}
+
+function evenIndices(points: readonly ChartPoint[]): readonly number[] {
   const count = Math.min(8, points.length)
-  const indices = Array.from({ length: count }, (_, index) =>
+  return Array.from({ length: count }, (_, index) =>
     Math.round(index * (points.length - 1) / Math.max(1, count - 1)),
   ).filter((value, index, values) => values.indexOf(value) === index)
-  return indices.map((index) => ({
-    key: `${index}-${points[index].timestamp}`,
-    text: formatter.format(new Date(points[index].timestamp)),
-  }))
 }
 
 function formatChartValue(value: number | undefined): string {

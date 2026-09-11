@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { AssetSnapshot } from '../data/dashboard.ts'
 import type { SignalLogEntry } from '../../server/db/signal-log.ts'
 import type { ContributionComparison } from '../../server/market/contribution-comparison.ts'
-import { buildChartModel, PriceChart } from './PriceChart.tsx'
+import { buildChartModel, niceTicks, PriceChart } from './PriceChart.tsx'
 
 const asset: AssetSnapshot = {
   id: 'QQQ',
@@ -34,7 +34,7 @@ test('renders an explicit empty state without fake prices, markers, or volatilit
   assert.match(html, /行情数据不可用/)
   assert.doesNotMatch(html, /0\.78%|买方证据|data-signal-marker|示例价格图|chart-price|chart-vwap/)
   assert.match(html, /开 不可用/)
-  assert.match(html, /近1小时波动程度（年化）[^<]*<strong>不可用/)
+  assert.match(html, /近1小时实现波动率（年化）[^<]*<strong>不可用/)
 })
 
 test('renders supplied volatility instead of a fixed proxy value', () => {
@@ -83,7 +83,7 @@ test('explains intraday realized volatility as a directionless one-hour shaking 
     ],
   }))
 
-  assert.match(html, /近1小时波动程度（年化）/)
+  assert.match(html, /近1小时实现波动率（年化）/)
   assert.match(html, /14\.35%/)
   assert.match(html, /本图整体缓和/)
   assert.match(html, /本图范围 14\.35%–20\.00%/)
@@ -102,7 +102,7 @@ test('identifies longer-range volatility as a 20-day daily-close measure', () =>
     ],
   }))
 
-  assert.match(html, /20日波动程度（年化）/)
+  assert.match(html, /20日实现波动率（年化）/)
   assert.match(html, /按每日收盘计算/)
   assert.doesNotMatch(html, /开盘后需积累约1小时数据/)
 })
@@ -119,7 +119,8 @@ test('labels an in-progress daily bar honestly and excludes it from close-based 
   }))
 
   assert.match(html, /价格（日线；今日未收盘）/)
-  assert.match(html, /现 571\.38/)
+  assert.match(html, /571\.38/)
+  assert.match(html, /未收盘</)
   assert.match(html, /今日未收盘，不计入20日波动率/)
   assert.doesNotMatch(html, /价格（日线收盘）/)
 })
@@ -395,4 +396,129 @@ test('shows preliminary radar and fixed-DCA returns only when the sample gate is
   assert.match(html, /固定月度定投/)
   assert.match(html, /\+4\.00%/)
   assert.match(html, /\+2\.67 个百分点/)
+})
+
+test('price ticks land on round numbers instead of quarters of the visible range', () => {
+  const ticks = niceTicks(706.35, 713.21)
+
+  assert.deepEqual(ticks.map(({ text }) => text), ['708', '710', '712'])
+})
+
+test('nice ticks keep enough decimals for the step they chose', () => {
+  assert.deepEqual(niceTicks(0.1, 0.62, 5).map(({ text }) => text), ['0.2', '0.4', '0.6'])
+  assert.deepEqual(niceTicks(1.02, 1.09, 4).map(({ text }) => text), ['1.02', '1.04', '1.06', '1.08'])
+  assert.deepEqual(niceTicks(440, 620, 4).map(({ text }) => text), ['450', '500', '550', '600'])
+})
+
+test('a flat or inverted range yields no ticks rather than a divide-by-zero axis', () => {
+  assert.deepEqual(niceTicks(700, 700), [])
+  assert.deepEqual(niceTicks(700, 690), [])
+})
+
+test('every price tick is projected onto the height its own value occupies', () => {
+  const points = Array.from({ length: 12 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2026, 6, 31, 13, 30 + index * 5)).toISOString(),
+    close: 706 + index * 0.6,
+  }))
+  const model = buildChartModel(points, '1D')
+  const lowest = Math.min(...points.map(({ close }) => close))
+  const highest = Math.max(...points.map(({ close }) => close))
+
+  assert.ok(model.priceTicks.length >= 2)
+  for (const tick of model.priceTicks) {
+    // The plot band runs from y=28 (top of the padded domain) to y=218 (bottom).
+    assert.ok(tick.y >= 28 && tick.y <= 218, `tick ${tick.text} projected outside the plot band at y=${tick.y}`)
+  }
+  // Ticks descend the screen as prices fall — the scale is not upside down or off by a row.
+  const ascending = [...model.priceTicks].sort((a, b) => Number(a.text) - Number(b.text))
+  assert.deepEqual(ascending.map(({ y }) => y), [...ascending.map(({ y }) => y)].sort((a, b) => b - a))
+  assert.ok(Number(ascending[0].text) >= lowest - 2 && Number(ascending.at(-1)!.text) <= highest + 2)
+})
+
+test('intraday time labels sit on round hours, positioned by their own bar', () => {
+  // A full session at 5-minute bars: 09:30 through 16:00 New York.
+  const points = Array.from({ length: 79 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2026, 6, 31, 13, 30 + index * 5)).toISOString(),
+    close: 700 + Math.sin(index) * 2,
+  }))
+  const model = buildChartModel(points, '1D')
+
+  assert.deepEqual(model.axisLabels.map(({ text }) => text), ['09:30', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'])
+  // 12:00 is the 31st bar of 79, so it belongs just past a third of the way across.
+  const noon = model.axisLabels.find(({ text }) => text === '12:00')
+  assert.ok(noon)
+  assert.ok(Math.abs(noon.x - (30 / 78) * 100) < 0.01, `12:00 placed at ${noon.x}%`)
+  assert.equal(model.axisLabels[0].anchor, 'start')
+  assert.equal(model.axisLabels.at(-1)?.anchor, 'end')
+})
+
+test('a window too short for round hours falls back to even sampling rather than one label', () => {
+  const points = Array.from({ length: 6 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2026, 6, 31, 13, 35 + index * 5)).toISOString(),
+    close: 700 + index,
+  }))
+  const model = buildChartModel(points, '1D')
+
+  assert.ok(model.axisLabels.length >= 2)
+})
+
+test('the summary reports how far the session actually travelled', () => {
+  const model = buildChartModel([
+    { timestamp: '2026-07-31T13:30:00.000Z', open: 707.56, high: 709, low: 706.86, close: 708 },
+    { timestamp: '2026-07-31T13:35:00.000Z', open: 708, high: 712.06, low: 707, close: 708.63 },
+  ], '1D')
+
+  assert.equal(model.summary?.high, 712.06)
+  assert.equal(model.summary?.low, 706.86)
+  assert.ok(Math.abs((model.summary?.amplitudePct ?? 0) - 0.7356) < 0.001)
+})
+
+test('the chart draws no area fill, whose baseline would encode nothing', () => {
+  const html = renderToStaticMarkup(createElement(PriceChart, {
+    asset,
+    range: '1D',
+    onRangeChange: () => undefined,
+    points: [
+      { timestamp: '2026-07-31T13:30:00.000Z', close: 680, vwap: 679.5, volatility: 20 },
+      { timestamp: '2026-07-31T13:35:00.000Z', close: 682, vwap: 680.2, volatility: 18 },
+    ],
+  }))
+
+  assert.doesNotMatch(html, /priceFill|linearGradient/)
+})
+
+test('the volatility subplot carries a scale and says it is not a direction', () => {
+  const html = renderToStaticMarkup(createElement(PriceChart, {
+    asset,
+    range: '1D',
+    onRangeChange: () => undefined,
+    points: [
+      { timestamp: '2026-07-31T13:30:00.000Z', close: 680, volatility: 20 },
+      { timestamp: '2026-07-31T13:35:00.000Z', close: 682, volatility: 12 },
+      { timestamp: '2026-07-31T13:40:00.000Z', close: 681, volatility: 15 },
+    ],
+  }))
+
+  assert.match(html, /风险背景，不表示涨跌方向/)
+  assert.match(html, /volatility-frame/)
+  assert.match(html, /class="price-scale"[\s\S]{0,400}%<\/span>/)
+})
+
+test('padding stays proportional to the move, not to the price level', () => {
+  // The old floor was 0.2% of price, so the same 5-point move got 0.14 of padding on a $70
+  // asset and 1.42 on a $700 one — on the expensive asset most of the domain was padding
+  // and the line sat in the middle 60% of the panel.
+  const series = (base: number) => Array.from({ length: 20 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2026, 6, 31, 13, 30 + index * 5)).toISOString(),
+    close: base + (index % 2 === 0 ? 0 : 5),
+  }))
+  const cheap = buildChartModel(series(70), '1D')
+  const expensive = buildChartModel(series(707), '1D')
+
+  // Round numbers fall at different places in the two domains, but one price unit must
+  // occupy the same screen height — that is what makes the padding level-independent.
+  const spacing = (ticks: typeof cheap.priceTicks) => Number((ticks[0].y - ticks[1].y).toFixed(1))
+  assert.equal(spacing(expensive.priceTicks), spacing(cheap.priceTicks))
+  // And a 5-point move must fill most of the 190-unit band, not 60% of it.
+  assert.ok(spacing(cheap.priceTicks) > 60, `2 price points span only ${spacing(cheap.priceTicks)} units`)
 })
