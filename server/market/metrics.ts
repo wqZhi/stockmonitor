@@ -28,6 +28,10 @@ export function calculateRsi(prices: readonly number[], period: number): number 
     if (change < 0) losses += Math.abs(change)
   }
 
+  // No movement at all is no information, not maximum overheat. Checking `losses === 0`
+  // first returned 100 for a perfectly flat window, which the price sector read as
+  // "overheated" and turned into a sell vote out of nothing.
+  if (gains === 0 && losses === 0) return undefined
   if (losses === 0) return 100
   if (gains === 0) return 0
   const relativeStrength = (gains / period) / (losses / period)

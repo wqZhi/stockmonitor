@@ -140,3 +140,10 @@ test('ranks a value within a series as a percentile', () => {
   assert.equal(percentileRank([1, 2, 3, 4, 5], 0), 0)
   assert.equal(percentileRank([], 3), undefined)
 })
+
+test('a completely flat window has no RSI rather than a maximum reading', () => {
+  assert.equal(calculateRsi([100, 100, 100, 100, 100, 100, 100], 6), undefined,
+    '零波动是无信息；返回 100 会让价格板块把"完全不动"读成过热并投出卖票')
+  assert.equal(calculateRsi([100, 101, 102, 103, 104, 105, 106], 6), 100, '只涨不跌仍是 100')
+  assert.equal(calculateRsi([106, 105, 104, 103, 102, 101, 100], 6), 0, '只跌不涨仍是 0')
+})
