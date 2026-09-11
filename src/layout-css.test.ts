@@ -105,3 +105,10 @@ test('Wheel defines scoped readable typography and touch target tokens', () => {
   assert.match(stylesheet, /\.wheel-field-grid label[^}]*font-size:\s*var\(--wheel-label-size\)/s)
   assert.match(stylesheet, /\.wheel-field-grid input[^}]*min-height:\s*var\(--wheel-control-height\)/s)
 })
+
+test('the advanced chart panel does not clip markers sitting on the first or last bar', () => {
+  const rule = findRule(stylesheet, '.adv-chart-panel .chart-panel')
+
+  assert.match(rule, /padding\s*:\s*0\b/, 'the advanced layout drops the chart padding')
+  assert.match(rule, /overflow\s*:\s*visible/, 'without padding, overflow:hidden halves an edge marker')
+})

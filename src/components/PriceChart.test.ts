@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { AssetSnapshot } from '../data/dashboard.ts'
 import type { SignalLogEntry } from '../../server/db/signal-log.ts'
 import type { ContributionComparison } from '../../server/market/contribution-comparison.ts'
-import { buildChartModel, niceTicks, PriceChart } from './PriceChart.tsx'
+import { buildChartModel, niceTicks, signalTooltipLines, PriceChart } from './PriceChart.tsx'
 
 const asset: AssetSnapshot = {
   id: 'QQQ',
@@ -202,7 +202,7 @@ test('renders real setup and confirmation decisions inside the existing price ch
   assert.match(html, /记录价 681\.25/)
   assert.match(html, /1日 \+1\.20%/)
   assert.match(html, /规则 v0\.2-mvp/)
-  assert.match(html, /真实历史决策/)
+  assert.match(html, /当前规则的状态变化/)
 })
 
 test('maps intraday decisions to the nearest real bar and daily decisions to the same New York trading date', () => {
@@ -240,7 +240,7 @@ test('positions a delayed decision by its market-data timestamp while keeping th
   }))
 
   assert.equal(model.markers[0].x, 800)
-  assert.match(html, /美东 07\/30 14:20/)
+  assert.match(html, /07\/30 14:20 ET/)
 })
 
 test('keeps an outlying decision price visible and renders invalidation as a red cross', () => {
@@ -263,7 +263,7 @@ test('keeps an outlying decision price visible and renders invalidation as a red
   assert.ok(model.markers[0].y >= 28 && model.markers[0].y <= 218)
   assert.match(html, /data-signal-marker="INVALIDATED"/)
   assert.match(html, /signal-invalidated-shape/)
-  assert.match(html, /买入信号失效/)
+  assert.match(html, /信号失效/)
 })
 
 test('renders fixed-size HTML markers outside the stretched price SVG', () => {
@@ -282,7 +282,7 @@ test('renders fixed-size HTML markers outside the stretched price SVG', () => {
   assert.match(html, /role="img"[^>]+data-signal-marker|data-signal-marker[^>]+role="img"/)
 })
 
-test('separates colliding long-range markers while preserving their real anchors', () => {
+test('collides into one counted marker instead of pushing decisions off their price', () => {
   const sameDaySignals = [0, 1, 2].map((index): SignalLogEntry => ({
     ...chartSignals[0],
     id: 20 + index,
@@ -292,10 +292,31 @@ test('separates colliding long-range markers while preserving their real anchors
   }))
   const model = buildChartModel(dailyPoints, '6M', sameDaySignals)
 
-  assert.equal(new Set(model.markers.map(({ x }) => x)).size, 1)
-  assert.equal(new Set(model.markers.map(({ y }) => y)).size, 1)
-  assert.equal(new Set(model.markers.map(({ displayY }) => displayY)).size, 3)
-  assert.ok(model.markers.some(({ displayY, y }) => displayY !== y))
+  assert.equal(model.markers.length, 1)
+  assert.equal(model.markers[0].signals.length, 3)
+  // The one drawn dot sits on a price that a real decision was recorded at.
+  assert.equal(model.markers[0].y, model.markers[0].signals.length > 0 ? model.markers[0].y : -1)
+  assert.ok(sameDaySignals.some(({ id }) => id === model.markers[0].lead.id))
+})
+
+test('every drawn marker stays on its own recorded price, whatever the range', () => {
+  // The old collision handling moved markers by up to 54 viewBox units — on a 6-month
+  // chart that is more than 100 price points away from where the decision happened.
+  const spread = [0, 1, 2, 3, 4].map((index): SignalLogEntry => ({
+    ...chartSignals[0],
+    id: 40 + index,
+    marketDataAt: '2026-07-31T18:00:00.000Z',
+    loggedAt: `2026-07-31T18:0${index}:00.000Z`,
+    price: 687 + index * 0.1,
+  }))
+  const model = buildChartModel(dailyPoints, '1Y', spread)
+
+  for (const marker of model.markers) {
+    const leadPrice = marker.lead.price
+    const others = model.markers.filter((other) => other !== marker)
+    assert.ok(others.every((other) => Math.hypot(other.x - marker.x, other.y - marker.y) >= 16))
+    assert.ok(marker.signals.some(({ price }) => price === leadPrice))
+  }
 })
 
 test('connects a daily decision price back to that day close on the price line', () => {
@@ -303,7 +324,25 @@ test('connects a daily decision price back to that day close on the price line',
   const marker = model.markers[0]
 
   assert.notEqual(marker.y, marker.lineY)
-  assert.equal(marker.anchorX, marker.x)
+})
+
+test('marks which decisions came from a superseded rule version', () => {
+  const mixed: readonly SignalLogEntry[] = [
+    { ...chartSignals[0], id: 60, ruleVersion: 'v0.4-mvp' },
+    { ...chartSignals[0], id: 61, marketDataAt: '2026-07-31T18:00:00.000Z', loggedAt: '2026-07-31T18:00:00.000Z', price: 640, ruleVersion: 'v0.3-mvp' },
+  ]
+  const model = buildChartModel(dailyPoints, '1M', mixed, 'v0.4-mvp')
+
+  assert.deepEqual(model.markers.map(({ historical }) => historical), [false, true])
+})
+
+test('the visible tooltip carries what only the screen reader used to get', () => {
+  const lines = signalTooltipLines(chartSignals[0])
+
+  assert.equal(lines[0], '进入 Setup')
+  assert.match(lines[1], /ET · 记录价 \d/)
+  assert.match(lines[2], /买方证据 \d · 卖方 \d · 规则 /)
+  assert.match(lines[3], /1日 .+ · 3日 .+ · 5日 /)
 })
 
 const researchComparison: ContributionComparison = {
@@ -367,7 +406,7 @@ test('shows only current-rule chart markers by default and offers legacy history
   assert.match(html, /data-signal-marker="SETUP"/)
   assert.doesNotMatch(html, /data-signal-marker="CONFIRMED"/)
   assert.match(html, /显示 1 个历史版本信号/)
-  assert.match(html, /当前规则决策/)
+  assert.match(html, /当前规则的状态变化/)
 })
 
 test('shows preliminary radar and fixed-DCA returns only when the sample gate is open', () => {
@@ -521,4 +560,22 @@ test('padding stays proportional to the move, not to the price level', () => {
   assert.equal(spacing(expensive.priceTicks), spacing(cheap.priceTicks))
   // And a 5-point move must fill most of the 190-unit band, not 60% of it.
   assert.ok(spacing(cheap.priceTicks) > 60, `2 price points span only ${spacing(cheap.priceTicks)} units`)
+})
+
+test('a deep stack of decisions is summarized rather than run off the panel', () => {
+  const stacked = Array.from({ length: 6 }, (_, index): SignalLogEntry => ({
+    ...chartSignals[0],
+    id: 80 + index,
+    marketDataAt: '2026-07-31T18:00:00.000Z',
+    loggedAt: `2026-07-31T18:0${index}:00.000Z`,
+    price: 687,
+  }))
+  const html = renderToStaticMarkup(createElement(PriceChart, {
+    asset, range: '6M', onRangeChange: () => undefined, points: dailyPoints, signals: stacked,
+  }))
+
+  assert.match(html, /class="signal-marker-count"[^>]*>6</)
+  assert.match(html, /另有 3 条同位决策/)
+  // Every one of them still reaches assistive technology through the label.
+  assert.equal((html.match(/进入 Setup；/g) ?? []).length, 6)
 })

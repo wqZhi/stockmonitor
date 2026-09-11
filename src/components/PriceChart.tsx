@@ -13,6 +13,7 @@ const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
   '1Y': '1年',
 }
 const RANGES = Object.keys(RANGE_LABELS) as readonly ChartRange[]
+const TOOLTIP_SIGNAL_LIMIT = 3
 
 interface PriceChartProps {
   asset: AssetSnapshot
@@ -25,21 +26,24 @@ interface PriceChartProps {
 
 export function PriceChart({ asset, range, onRangeChange, points = [], signals = [], comparison }: PriceChartProps) {
   const [historicalSignalScope, setHistoricalSignalScope] = useState<string>()
-  const currentSignalScope = comparison === undefined ? undefined : `${asset.id}:${comparison.ruleVersion}`
-  const showHistoricalSignals = currentSignalScope !== undefined && historicalSignalScope === currentSignalScope
   const assetSignals = useMemo(
     () => signals.filter(({ asset: signalAsset }) => signalAsset === asset.id),
     [asset.id, signals],
   )
-  const historicalSignalCount = comparison === undefined
+  // Falling back to the newest entry's version matters: without it, a missing `comparison`
+  // silently drew every rule version at once and hid the toggle that says so.
+  const currentRuleVersion = comparison?.ruleVersion ?? assetSignals[0]?.ruleVersion
+  const currentSignalScope = currentRuleVersion === undefined ? undefined : `${asset.id}:${currentRuleVersion}`
+  const showHistoricalSignals = currentSignalScope !== undefined && historicalSignalScope === currentSignalScope
+  const historicalSignalCount = currentRuleVersion === undefined
     ? 0
-    : assetSignals.filter(({ ruleVersion }) => ruleVersion !== comparison.ruleVersion).length
-  const visibleSignals = comparison !== undefined && !showHistoricalSignals
-    ? assetSignals.filter(({ ruleVersion }) => ruleVersion === comparison.ruleVersion)
+    : assetSignals.filter(({ ruleVersion }) => ruleVersion !== currentRuleVersion).length
+  const visibleSignals = currentRuleVersion !== undefined && !showHistoricalSignals
+    ? assetSignals.filter(({ ruleVersion }) => ruleVersion === currentRuleVersion)
     : assetSignals
   const chart = useMemo(
-    () => buildChartModel(points, range, visibleSignals),
-    [points, range, visibleSignals],
+    () => buildChartModel(points, range, visibleSignals, currentRuleVersion),
+    [points, range, visibleSignals, currentRuleVersion],
   )
   const intraday = range === '1D'
   const priceSeriesLabel = intraday
@@ -96,11 +100,12 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
 
       <div className="chart-signal-legend" aria-label="历史信号标记说明">
         <span className="legend-note">
-          {comparison ? showHistoricalSignals ? '当前及历史规则决策' : '当前规则决策' : '真实历史决策'}（记录价非成交价）
+          {showHistoricalSignals ? '当前及历史规则的状态变化' : '当前规则的状态变化'}（纵轴为记录价，非成交价）
         </span>
-        <span><i className="legend-setup" aria-hidden="true" />买入 Setup</span>
-        <span><i className="legend-confirmed" aria-hidden="true" />买方确认</span>
-        <span><i className="legend-invalidated" aria-hidden="true">×</i>失效</span>
+        <span><i className="legend-setup" aria-hidden="true" />进入 Setup</span>
+        <span><i className="legend-confirmed" aria-hidden="true" />方向确认</span>
+        <span><i className="legend-invalidated" aria-hidden="true">×</i>信号失效</span>
+        {showHistoricalSignals && <span className="legend-note"><i className="legend-historical" aria-hidden="true" />历史规则版本</span>}
         {historicalSignalCount > 0 && (
           <button
             type="button"
@@ -130,40 +135,56 @@ export function PriceChart({ asset, range, onRangeChange, points = [], signals =
                   <path d={chart.vwapPath} className="chart-vwap" />
                 </g>
               )}
-              {chart.markers.map((marker) => marker.lineY === marker.displayY ? null : (
+              {/* The connector now means something real: the gap between the price the
+                  decision was recorded at and where that bar closed. */}
+              {chart.markers.map((marker) => marker.lineY === marker.y ? null : (
                 <line
-                  key={`connector-${marker.signal.id}`}
+                  key={`connector-${marker.key}`}
                   className="signal-marker-connector"
-                  x1={marker.anchorX}
+                  x1={marker.x}
                   x2={marker.x}
                   y1={marker.lineY}
-                  y2={marker.displayY}
+                  y2={marker.y}
                 />
               ))}
             </svg>
             <div className="signal-marker-layer" role="group" aria-label="历史决策点">
-              {chart.markers.map((marker) => {
-                const description = formatSignalDescription(marker.signal)
-                const shortLabel = `${marker.signal.stage === 'SETUP' ? 'Setup' : marker.signal.stage === 'CONFIRMED' ? '确认' : '失效'} ${marker.signal.price.toFixed(2)}`
-                return (
-                  <span
-                    key={marker.signal.id}
-                    className={`signal-marker signal-marker-${marker.signal.stage.toLowerCase()}`}
-                    data-signal-marker={marker.signal.stage}
-                    style={{ left: `${marker.x / 8}%`, top: `${marker.displayY / 2.38}%` }}
-                    role="img"
-                    tabIndex={0}
-                    aria-label={description}
-                  >
-                    {marker.signal.stage === 'INVALIDATED' ? (
-                      <span className="signal-marker-shape signal-invalidated-shape" aria-hidden="true">×</span>
-                    ) : (
-                      <span className="signal-marker-shape signal-dot-shape" aria-hidden="true" />
+              {chart.markers.map((marker) => (
+                <span
+                  key={marker.key}
+                  className={`signal-marker signal-marker-${marker.lead.stage.toLowerCase()}${marker.historical ? ' is-historical' : ''}`}
+                  data-signal-marker={marker.lead.stage}
+                  style={{ left: `${marker.x / 8}%`, top: `${(marker.y / 238) * 100}%` }}
+                  role="img"
+                  tabIndex={0}
+                  aria-label={marker.signals.map(formatSignalDescription).join('；另外：')}
+                >
+                  {marker.lead.stage === 'INVALIDATED' ? (
+                    <span className="signal-marker-shape signal-invalidated-shape" aria-hidden="true">×</span>
+                  ) : (
+                    <span className="signal-marker-shape signal-dot-shape" aria-hidden="true" />
+                  )}
+                  {marker.signals.length > 1 && (
+                    <span className="signal-marker-count" aria-hidden="true">{marker.signals.length}</span>
+                  )}
+                  {/* A deep stack would run off the panel, so the tooltip shows the first few
+                      and points at the full history rather than growing without a bound. */}
+                  <span className={`signal-marker-tooltip ${marker.x > 560 ? 'is-left' : ''}`} aria-hidden="true">
+                    {marker.signals.slice(0, TOOLTIP_SIGNAL_LIMIT).map((signal) => (
+                      <span className="signal-tooltip-entry" key={signal.id}>
+                        {signalTooltipLines(signal).map((line, index) => (
+                          <b key={line} className={index === 0 ? 'signal-tooltip-stage' : undefined}>{line}</b>
+                        ))}
+                      </span>
+                    ))}
+                    {marker.signals.length > TOOLTIP_SIGNAL_LIMIT && (
+                      <span className="signal-tooltip-more">
+                        另有 {marker.signals.length - TOOLTIP_SIGNAL_LIMIT} 条同位决策 · 见页面底部完整信号历史
+                      </span>
                     )}
-                    <span className={`signal-marker-tooltip ${marker.x > 620 ? 'is-left' : ''}`} aria-hidden="true">{shortLabel}</span>
                   </span>
-                )
-              })}
+                </span>
+              ))}
             </div>
             <div className="price-scale" aria-hidden="true">
               {chart.priceTicks.map((tick) => (
@@ -324,7 +345,7 @@ interface ChartModel {
     readonly amplitudePct: number
   }
   readonly axisLabels: readonly AxisLabel[]
-  readonly markers: readonly ProjectedSignalMarker[]
+  readonly markers: readonly SignalMarkerCluster[]
   readonly latestPointPartial?: boolean
 }
 
@@ -344,19 +365,29 @@ export interface AxisLabel {
   readonly anchor: 'start' | 'middle' | 'end'
 }
 
-interface ProjectedSignalMarker {
-  readonly signal: SignalLogEntry
-  readonly anchorX: number
+/**
+ * One drawn marker. `y` is always the projection of `lead.price` — a marker is never moved
+ * off the price it was recorded at. Decisions too close together to draw separately are
+ * collected into `signals` and counted on the badge instead of being pushed apart, which
+ * on a 6-month chart displaced them by more than 100 price points.
+ */
+export interface SignalMarkerCluster {
+  readonly key: string
+  readonly lead: SignalLogEntry
+  readonly signals: readonly SignalLogEntry[]
   readonly x: number
   readonly y: number
+  /** Projection of the bar's close, so the dotted connector shows the intraday gap. */
   readonly lineY: number
-  readonly displayY: number
+  /** True when the lead came from a rule version other than the one in force. */
+  readonly historical: boolean
 }
 
 export function buildChartModel(
   points: readonly ChartPoint[],
   range: ChartRange,
   signals: readonly SignalLogEntry[] = [],
+  currentRuleVersion?: string,
 ): ChartModel {
   if (points.length < 2) return { priceTicks: [], volatilityTicks: [], axisLabels: [], markers: [] }
   const matchedSignals = signals
@@ -401,16 +432,12 @@ export function buildChartModel(
     : undefined
   const first = points[0]
   const last = points.at(-1)
-  const projectedMarkers = matchedSignals.map(({ signal, index }) => {
-    const x = Number(((index / (points.length - 1)) * 800).toFixed(1))
-    return {
-      signal,
-      anchorX: x,
-      x,
-      y: projectPrice(signal.price, low, high),
-      lineY: projectPrice(points[index].close, low, high),
-    }
-  })
+  const projectedMarkers = matchedSignals.map(({ signal, index }) => ({
+    signal,
+    x: Number(((index / (points.length - 1)) * 800).toFixed(1)),
+    y: projectPrice(signal.price, low, high),
+    lineY: projectPrice(points[index].close, low, high),
+  }))
   return {
     pricePath,
     vwapPath,
@@ -433,7 +460,7 @@ export function buildChartModel(
       : {}),
     summary: first && last ? summarize(points, first, last) : undefined,
     axisLabels: axisLabels(points, range),
-    markers: separateCollidingMarkers(projectedMarkers),
+    markers: clusterMarkers(projectedMarkers, currentRuleVersion),
     ...(last?.partial ? { latestPointPartial: true } : {}),
   }
 }
@@ -479,18 +506,36 @@ export function niceTicks(low: number, high: number, target = 5): readonly { val
   return values.map((value) => ({ value, text: value.toFixed(decimals) }))
 }
 
-function separateCollidingMarkers(
-  markers: readonly Omit<ProjectedSignalMarker, 'displayY'>[],
-): readonly ProjectedSignalMarker[] {
-  const offsets = [0, -18, 18, -36, 36, -54, 54]
-  return markers.reduce<readonly ProjectedSignalMarker[]>((placed, marker) => {
-    const displayY = offsets
-      .map((offset) => Math.max(18, Math.min(224, marker.y + offset)))
-      .find((candidate) => placed.every((other) => (
-        Math.hypot(marker.x - other.x, candidate - other.displayY) >= 16
-      ))) ?? marker.y
-    return [...placed, { ...marker, displayY }]
-  }, [])
+/** Roughly one marker width in viewBox units; closer than this and two dots overlap. */
+const MARKER_SPACING = 16
+
+interface ProjectedSignal {
+  readonly signal: SignalLogEntry
+  readonly x: number
+  readonly y: number
+  readonly lineY: number
+}
+
+function clusterMarkers(
+  markers: readonly ProjectedSignal[],
+  currentRuleVersion?: string,
+): readonly SignalMarkerCluster[] {
+  const clusters: { lead: ProjectedSignal; signals: SignalLogEntry[] }[] = []
+  for (const marker of markers) {
+    const existing = clusters.find(({ lead }) =>
+      Math.hypot(lead.x - marker.x, lead.y - marker.y) < MARKER_SPACING)
+    if (existing) existing.signals.push(marker.signal)
+    else clusters.push({ lead: marker, signals: [marker.signal] })
+  }
+  return clusters.map(({ lead, signals }) => ({
+    key: `signal-${lead.signal.id}`,
+    lead: lead.signal,
+    signals,
+    x: lead.x,
+    y: lead.y,
+    lineY: lead.lineY,
+    historical: currentRuleVersion !== undefined && lead.signal.ruleVersion !== currentRuleVersion,
+  }))
 }
 
 function classifyVolatilityTrend(values: readonly number[]): VolatilityTrend {
@@ -544,24 +589,51 @@ function newYorkDateKey(timestamp: string): string {
   }).format(new Date(timestamp))
 }
 
-function formatSignalDescription(signal: SignalLogEntry): string {
-  const stage = signal.stage === 'SETUP' ? '买入 Setup'
-    : signal.stage === 'CONFIRMED' ? '买方确认'
-      : '买入信号失效'
-  const decidedAt = new Intl.DateTimeFormat('zh-CN', {
+/** State changes, never orders — "买入 Setup" read as an instruction the system never gives. */
+const SIGNAL_STAGE_LABEL: Readonly<Record<string, string>> = {
+  SETUP: '进入 Setup',
+  CONFIRMED: '方向确认',
+  INVALIDATED: '信号失效',
+}
+
+function signalStageLabel(signal: SignalLogEntry): string {
+  return SIGNAL_STAGE_LABEL[signal.stage] ?? signal.stage
+}
+
+function formatSignalTime(timestamp: string): string {
+  return new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'America/New_York',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
-  }).format(new Date(signal.loggedAt))
-  const outcomes = (['1d', '3d', '5d'] as const).map((horizon) => {
+  }).format(new Date(timestamp))
+}
+
+function formatSignalOutcomes(signal: SignalLogEntry): string {
+  return (['1d', '3d', '5d'] as const).map((horizon) => {
     const outcome = signal.outcomes[horizon]
     const label = horizon === '1d' ? '1日' : horizon === '3d' ? '3日' : '5日'
     return `${label} ${outcome.returnPct === undefined ? '待观察' : `${outcome.returnPct >= 0 ? '+' : ''}${outcome.returnPct.toFixed(2)}%`}`
-  }).join('，')
-  return `${stage}；美东 ${decidedAt}；记录价 ${signal.price.toFixed(2)}；买方证据 ${signal.buyEvidence}，卖方证据 ${signal.sellEvidence}；规则 ${signal.ruleVersion}；${outcomes}`
+  }).join(' · ')
+}
+
+/**
+ * The same facts the screen reader already got. They used to reach only `aria-label`,
+ * while the visible tooltip showed a stage and a price and nothing else.
+ */
+export function signalTooltipLines(signal: SignalLogEntry): readonly string[] {
+  return [
+    signalStageLabel(signal),
+    `${formatSignalTime(signal.loggedAt)} ET · 记录价 ${signal.price.toFixed(2)}`,
+    `买方证据 ${signal.buyEvidence} · 卖方 ${signal.sellEvidence} · 规则 ${signal.ruleVersion}`,
+    formatSignalOutcomes(signal),
+  ]
+}
+
+function formatSignalDescription(signal: SignalLogEntry): string {
+  return signalTooltipLines(signal).join('；')
 }
 
 function buildPath(values: readonly number[], low: number, high: number, bottom: number, top: number): string {
