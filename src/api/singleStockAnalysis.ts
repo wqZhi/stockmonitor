@@ -34,8 +34,28 @@ export interface DrawdownDecomposition {
   readonly reason: string
 }
 
+export type SafetyRating = 'RESILIENT' | 'MODERATE' | 'HIGH_RISK' | 'INSUFFICIENT_DATA'
+
+/**
+ * Four readings from SEC XBRL answering one question: could this company go to zero?
+ * Absent when the SEC lookup failed or the company is not in the official map — an
+ * absent rating means "not checked", never "safe".
+ */
+export interface FinancialSafety {
+  readonly symbol: string
+  readonly rating: SafetyRating
+  readonly reasons: readonly string[]
+  readonly asOf?: string
+  readonly operatingCashFlow?: number
+  readonly netDebtToEbitda?: number
+  readonly interestCoverage?: number
+  readonly cashToShortTermDebt?: number
+  readonly missing?: readonly string[]
+}
+
 interface SingleStockAnalysisBase {
   readonly drawdownDecomposition: DrawdownDecomposition
+  readonly financialSafety?: FinancialSafety
   readonly symbol: MarketSymbol
   readonly displayName: string
   readonly assetType: 'SINGLE_STOCK'

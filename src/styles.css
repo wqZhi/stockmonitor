@@ -900,3 +900,31 @@ button { cursor: pointer; }
 .drawdown-layers dt { font-size: 12px; color: var(--text-secondary, #64748b); }
 .drawdown-layers dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .drawdown-note { margin: 12px 0 0; font-size: 11px; color: var(--text-muted, #94a3b8); }
+
+/* 财务安全：会不会归零 */
+.single-stock-safety {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid var(--safety-accent, #94a3b8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.single-stock-safety.safety-ok { --safety-accent: #16a34a; }
+.single-stock-safety.safety-watch { --safety-accent: #d97706; }
+.single-stock-safety.safety-risk { --safety-accent: #dc2626; }
+.single-stock-safety.safety-unknown { --safety-accent: #94a3b8; }
+.single-stock-safety header {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+}
+.single-stock-safety h2 { margin: 0; font-size: 15px; }
+.single-stock-safety header strong { color: var(--safety-accent); font-size: 15px; }
+.safety-reasons { margin: 8px 0 12px; padding-left: 18px; font-size: 13px; color: var(--text-secondary, #475569); }
+.safety-reasons li { margin: 2px 0; }
+.safety-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0;
+}
+.safety-metrics > div { padding: 10px 12px; border-radius: 8px; background: var(--surface-muted, #f8fafc); }
+.safety-metrics dt { font-size: 12px; color: var(--text-secondary, #64748b); }
+.safety-metrics dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.safety-note { margin: 12px 0 0; font-size: 11px; line-height: 1.6; color: var(--text-muted, #94a3b8); }

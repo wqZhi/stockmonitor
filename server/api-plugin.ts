@@ -26,6 +26,8 @@ import type { PersonalizationInput } from './personalization/decision.ts'
 import { SqliteSingleStockProfileRepository } from './db/single-stock-profile-repository.ts'
 import { SqliteSingleStockResearchRepository, type ResearchObservation, type ResearchOutcome } from './db/single-stock-research-repository.ts'
 import { SingleStockAnalysisService, SingleStockAnalysisError } from './single-stock/service.ts'
+import { createCikLookup } from './single-stock/cik-lookup.ts'
+import { SecXbrlProvider } from './providers/sec-xbrl.ts'
 import { OUTCOME_METHOD_VERSION, RESEARCH_RULE_VERSION } from './single-stock/research-rules.ts'
 import { summarizeSingleStockResearch, type MatureResearchSample } from './single-stock/research-summary.ts'
 import { SqliteWheelRepository } from './db/wheel-repository.ts'
@@ -929,7 +931,24 @@ function createSingleStockAnalysisService(config: ApiPluginConfig, now: () => nu
     new SqliteSingleStockProfileRepository(database),
     (symbols, start, end) => provider.getBars(symbols, '1Day', start, end),
     () => new Date(now()),
+    createFinancialSafetyDependency(),
   )
+}
+
+/**
+ * Financial safety needs an identifiable SEC User-Agent. Without SEC_USER_AGENT the
+ * dependency is omitted and the panel reports "not checked" — never a silent pass.
+ */
+function createFinancialSafetyDependency() {
+  const userAgent = process.env.SEC_USER_AGENT
+  try {
+    return {
+      lookup: createCikLookup(userAgent),
+      provider: new SecXbrlProvider({ userAgent }),
+    }
+  } catch {
+    return undefined
+  }
 }
 
 function createSingleStockResearchService(): SingleStockResearchApiService {

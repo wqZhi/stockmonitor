@@ -105,3 +105,53 @@ test('provider exceptions and unusable bar payloads are sanitized as unavailable
   await assert.rejects(() => badPayloadProvider.get('AAPL'), (error) => error instanceof SingleStockAnalysisError
     && error.code === 'PROVIDER_UNAVAILABLE' && !error.message.includes('/private'))
 })
+
+const barsOk = async (): Promise<ProviderResult<Record<string, readonly MarketBar[]>>> => ({
+  data: { AAPL: bars(100), SPY: bars(200), XLK: bars(150) },
+  status: { id: 'alpaca', label: 'internal provider label', ok: true, cadence: 'daily', message: 'ok' },
+})
+
+const serviceWithSafety = (safety: ConstructorParameters<typeof SingleStockAnalysisService>[4]) =>
+  new SingleStockAnalysisService(
+    { findItem: () => item } as never,
+    { find: () => profile } as never,
+    barsOk,
+    () => new Date('2026-07-23T21:00:00Z'),
+    safety,
+  )
+
+const FACTS = { facts: { 'us-gaap': {
+  NetCashProvidedByUsedInOperatingActivities: { units: { USD: [{ start: '2025-01-01', end: '2025-12-31', val: 100_000_000_000 }] } },
+  OperatingIncomeLoss: { units: { USD: [{ start: '2025-01-01', end: '2025-12-31', val: 90_000_000_000 }] } },
+  CashAndCashEquivalentsAtCarryingValue: { units: { USD: [{ end: '2025-12-31', val: 50_000_000_000 }] } },
+} } }
+
+test('financial safety is attached when SEC data resolves', async () => {
+  const service = serviceWithSafety({
+    lookup: { cikFor: async () => '0000320193' },
+    provider: { getCompanyFacts: async () => FACTS },
+  })
+  const result = await service.get('AAPL')
+  assert.equal(result.financialSafety?.rating, 'RESILIENT')
+  assert.equal(result.financialSafety?.operatingCashFlow, 100_000_000_000)
+})
+
+test('a SEC failure degrades only the safety panel, never the price analysis', async () => {
+  const failures: Array<ConstructorParameters<typeof SingleStockAnalysisService>[4]> = [
+    { lookup: { cikFor: async () => { throw new Error('map unavailable') } }, provider: { getCompanyFacts: async () => FACTS } },
+    { lookup: { cikFor: async () => '1' }, provider: { getCompanyFacts: async () => { throw new Error('SEC 429') } } },
+    { lookup: { cikFor: async () => undefined }, provider: { getCompanyFacts: async () => FACTS } },
+  ]
+  for (const safety of failures) {
+    const result = await serviceWithSafety(safety).get('AAPL')
+    assert.equal(result.financialSafety, undefined, '取不到就是未检查')
+    assert.equal(result.capabilityCoverage, 'PARTIAL', '价格分析必须照常返回')
+    assert.equal(result.drawdownDecomposition.sectorEtf, 'XLK')
+  }
+})
+
+test('without the safety dependency the analysis still works', async () => {
+  const result = await serviceWithSafety(undefined).get('AAPL')
+  assert.equal(result.financialSafety, undefined)
+  assert.equal(result.capabilityCoverage, 'PARTIAL')
+})

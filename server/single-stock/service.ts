@@ -5,6 +5,9 @@ import { normalizeMarketSymbol } from '../../src/types.ts'
 import { buildSingleStockAnalysis, expectedLatestNyseDailyDate } from './analysis.ts'
 import { decomposeDrawdown } from '../market/drawdown-decomposition.ts'
 import { sectorEtfFor } from '../config/sectorMap.ts'
+import { assessFinancialSafety, type FinancialSafety } from './financial-safety.ts'
+import type { CikLookup } from './cik-lookup.ts'
+import { SecXbrlProvider } from '../providers/sec-xbrl.ts'
 
 export type SingleStockAnalysisErrorCode = 'INVALID_SYMBOL' | 'NOT_FOUND' | 'UNSUPPORTED_ASSET' | 'PROVIDER_UNAVAILABLE'
 
@@ -23,7 +26,26 @@ export class SingleStockAnalysisService {
     private readonly profiles: Pick<SqliteSingleStockProfileRepository, 'find'>,
     private readonly loadBars: (symbols: readonly string[], start: Date, end: Date) => Promise<ProviderResult<BarsBySymbol>>,
     private readonly now: () => Date = () => new Date(),
+    private readonly financialSafety?: {
+      readonly lookup: CikLookup
+      readonly provider: Pick<SecXbrlProvider, 'getCompanyFacts'>
+    },
   ) {}
+
+  /**
+   * Non-critical side path: SEC being slow, rate limited or missing a company must
+   * degrade this one panel, never the price analysis the page is built on.
+   */
+  private async assessSafety(symbol: string): Promise<FinancialSafety | undefined> {
+    if (!this.financialSafety) return undefined
+    try {
+      const cik = await this.financialSafety.lookup.cikFor(symbol)
+      if (cik === undefined) return undefined
+      return assessFinancialSafety(symbol, await this.financialSafety.provider.getCompanyFacts(cik))
+    } catch {
+      return undefined
+    }
+  }
 
   async get(input: string) {
     let symbol: string
@@ -52,6 +74,7 @@ export class SingleStockAnalysisService {
       throw new SingleStockAnalysisError('PROVIDER_UNAVAILABLE', '单股行情暂不可用，请稍后重试')
     }
     const drawdownDecomposition = decomposeDrawdown(symbol, result.data)
+    const financialSafety = await this.assessSafety(symbol)
     const freshness = buildFreshness(computed.marketDataAt, end)
     const common = Object.freeze({
       symbol,
@@ -65,6 +88,7 @@ export class SingleStockAnalysisService {
       profile: publicProfile(profile),
       missingCapabilities: MISSING_CAPABILITIES,
       drawdownDecomposition,
+      financialSafety,
     })
     return Object.freeze({ ...common, ...computed })
   }

@@ -1,4 +1,4 @@
-import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification } from '../api/singleStockAnalysis'
+import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification, FinancialSafety, SafetyRating } from '../api/singleStockAnalysis'
 import type { WatchlistItem } from '../api/watchlist'
 import type { SingleStockResearch } from '../api/singleStockResearch'
 import type { DashboardMode } from '../lib/preferences'
@@ -149,6 +149,48 @@ function DrawdownDecompositionPanel({ data }: { data: DrawdownDecomposition | un
   )
 }
 
+
+const SAFETY_COPY: Record<SafetyRating, { title: string; tone: string }> = {
+  RESILIENT: { title: '财务稳健', tone: 'ok' },
+  MODERATE: { title: '需留意', tone: 'watch' },
+  HIGH_RISK: { title: '偿付能力存疑', tone: 'risk' },
+  INSUFFICIENT_DATA: { title: '无法评估', tone: 'unknown' },
+}
+
+const ratio = (value: number | undefined): string => value === undefined ? '—' : `${value}x`
+
+/**
+ * The safety gate for adding to a position. Shown only when SEC data actually resolved:
+ * an absent panel means "not checked", and must never be read as "checked and safe".
+ */
+function FinancialSafetyPanel({ data }: { data: FinancialSafety | undefined }) {
+  const copy = data ? SAFETY_COPY[data.rating] : undefined
+  if (!data || !copy) {
+    return (
+      <section className="single-stock-safety safety-unknown" aria-labelledby="safety-title">
+        <header><h2 id="safety-title">财务安全</h2><strong>未检查</strong></header>
+        <p className="safety-reason">未取到该标的的 SEC 财报数据（可能未收录、为 ADR，或 SEC 暂不可用）。未检查不等于安全。</p>
+      </section>
+    )
+  }
+  return (
+    <section className={`single-stock-safety safety-${copy.tone}`} aria-labelledby="safety-title">
+      <header><h2 id="safety-title">财务安全</h2><strong>{copy.title}</strong></header>
+      <ul className="safety-reasons">{data.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+      <dl className="safety-metrics">
+        <div><dt>经营现金流</dt><dd>{data.operatingCashFlow === undefined ? '—' : `${(data.operatingCashFlow / 1e9).toFixed(1)}B`}</dd></div>
+        <div><dt>净负债/EBITDA</dt><dd>{ratio(data.netDebtToEbitda)}</dd></div>
+        <div><dt>利息保障</dt><dd>{ratio(data.interestCoverage)}</dd></div>
+        <div><dt>现金/短期债务</dt><dd>{ratio(data.cashToShortTermDebt)}</dd></div>
+      </dl>
+      <p className="safety-note">
+        来自 SEC XBRL 年报，截至 {data.asOf ?? '—'}，滞后一个季度。阈值为通用信用分析经验值，未经本地验证；
+        仅用于回答"会不会归零"，不评估估值或成长性。含金融子公司的企业（如汽车厂商）利息支出属经营成本，此处读数偏严。
+      </p>
+    </section>
+  )
+}
+
   return (
     <section className="single-stock-analysis" aria-labelledby="single-stock-title" aria-busy={loading}>
       <header>
@@ -163,6 +205,7 @@ function DrawdownDecompositionPanel({ data }: { data: DrawdownDecomposition | un
         {(isHistorical || data.freshness.status === 'STALE') && <div className="single-stock-history" role="status">历史观察 · 数据已过期，请结合数据时点阅读。</div>}
         <ObservationMetrics data={data} compact={mode === 'quick'} />
         <DrawdownDecompositionPanel data={data.drawdownDecomposition} />
+        {mode === 'advanced' ? <FinancialSafetyPanel data={data.financialSafety} /> : null}
         {mode === 'advanced' ? <CompanyReference data={data} /> : null}
         <div className="single-stock-provenance">
           <div><span>数据来源</span><strong>{data.provider.label}</strong></div>
