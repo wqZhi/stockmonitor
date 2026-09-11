@@ -113,6 +113,9 @@ function dailyPoints(bars: readonly MarketBar[], count: number, asOf: Date): rea
 const DAILY_RANGE_COUNTS: Readonly<Record<Exclude<ChartRange, '1D'>, number>> = {
   '5D': 5,
   '1M': 22,
+  // 1M→6M was a 5.7x jump, the widest rung on the ladder, and the recorded signal
+  // history falls straight into it: one month clips it, six months squashes it.
+  '3M': 63,
   '6M': 126,
   '1Y': 252,
 }
@@ -127,6 +130,7 @@ export function buildChartRanges(
     '1D': intradayPoints(latestSession),
     '5D': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['5D'], asOf),
     '1M': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['1M'], asOf),
+    '3M': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['3M'], asOf),
     '6M': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['6M'], asOf),
     '1Y': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['1Y'], asOf),
   }

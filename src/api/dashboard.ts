@@ -17,7 +17,7 @@ export interface ChartPoint {
   volatility?: number
 }
 
-export type ChartRange = '1D' | '5D' | '1M' | '6M' | '1Y'
+export type ChartRange = '1D' | '5D' | '1M' | '3M' | '6M' | '1Y'
 export type ChartRanges = Readonly<Record<ChartRange, readonly ChartPoint[]>>
 
 export interface DashboardProviderMeta {

@@ -8,7 +8,7 @@ import { quickViewByAsset } from '../data/quickDashboard.ts'
 import type { ChartRanges, DashboardMeta } from '../api/dashboard.ts'
 import { AdvancedDashboard } from './AdvancedDashboard.tsx'
 
-const EMPTY_CHARTS: ChartRanges = { '1D': [], '5D': [], '1M': [], '6M': [], '1Y': [] }
+const EMPTY_CHARTS: ChartRanges = { '1D': [], '5D': [], '1M': [], '3M': [], '6M': [], '1Y': [] }
 
 const META: DashboardMeta = {
   status: 'partial',

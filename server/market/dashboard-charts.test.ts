@@ -56,6 +56,7 @@ test('builds genuinely different 1D, 5D, 1M, and 6M chart ranges', () => {
   assert.equal(ranges['1D'].length, 2)
   assert.equal(ranges['5D'].length, 5)
   assert.equal(ranges['1M'].length, 22)
+  assert.equal(ranges['3M'].length, 63)
   assert.equal(ranges['6M'].length, 126)
   assert.equal(ranges['1D'].at(-1)?.close, 687)
   assert.notEqual(ranges['1D'][0]?.timestamp, ranges['5D'][0]?.timestamp)

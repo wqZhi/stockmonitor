@@ -9,6 +9,7 @@ const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
   '1D': '当日',
   '5D': '5日',
   '1M': '1月',
+  '3M': '3月',
   '6M': '6月',
   '1Y': '1年',
 }
@@ -663,8 +664,8 @@ function axisLabels(points: readonly ChartPoint[], range: ChartRange): readonly 
   const formatter = new Intl.DateTimeFormat('zh-CN', range === '1D'
     ? { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }
     : { timeZone: 'America/New_York', month: '2-digit', day: '2-digit' })
-  const hourly = range === '1D' ? hourBoundaryIndices(points, formatter) : []
-  const indices = hourly.length >= 2 ? hourly : evenIndices(points)
+  const snapped = range === '1D' ? hourBoundaryIndices(points, formatter) : calendarIndices(points)
+  const indices = snapped.length >= 2 ? snapped : evenIndices(points)
   return indices.map((index) => {
     const x = (index / (points.length - 1)) * 100
     return {
@@ -684,6 +685,32 @@ function hourBoundaryIndices(points: readonly ChartPoint[], formatter: Intl.Date
   const onTheHour = points.reduce<number[]>((kept, point, index) =>
     formatter.format(new Date(point.timestamp)).endsWith(':00') ? [...kept, index] : kept, [])
   return [0, ...onTheHour.filter((index) => index > 2)]
+}
+
+/**
+ * Week or month starts, so a daily axis reads 08/11 · 08/18 · 08/25 rather than the
+ * 08/11 · 08/14 · 08/19 · 08/24 that comes out of slicing the bars into eight equal parts.
+ */
+function calendarIndices(points: readonly ChartPoint[]): readonly number[] {
+  const keys = points.map(({ timestamp }) => newYorkDateKey(timestamp))
+  const byMonth = keys.length > 70
+  const boundaries = keys.reduce<number[]>((kept, key, index) => {
+    if (index === 0) return kept
+    const changed = byMonth
+      ? key.slice(0, 7) !== keys[index - 1].slice(0, 7)
+      : weekIndex(key) !== weekIndex(keys[index - 1])
+    return changed ? [...kept, index] : kept
+  }, [])
+  // Keep the opening bar labelled, but not right next to the first boundary.
+  const withOpen = [0, ...boundaries.filter((index) => index > 2)]
+  const stride = Math.ceil(withOpen.length / 8)
+  return withOpen.filter((_, index) => index % stride === 0)
+}
+
+/** Whole weeks since the epoch, from the New York calendar date — no timezone maths. */
+function weekIndex(dateKey: string): number {
+  const [year, month, day] = dateKey.split('-').map(Number)
+  return Math.floor((Date.UTC(year, month - 1, day) / 86_400_000 + 4) / 7)
 }
 
 function evenIndices(points: readonly ChartPoint[]): readonly number[] {

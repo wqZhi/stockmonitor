@@ -579,3 +579,36 @@ test('a deep stack of decisions is summarized rather than run off the panel', ()
   // Every one of them still reaches assistive technology through the label.
   assert.equal((html.match(/进入 Setup；/g) ?? []).length, 6)
 })
+
+test('a daily axis snaps to week starts instead of slicing the bars into eight', () => {
+  // 30 weekdays from Tue 2026-08-11; even slicing gives 08/11 08/14 08/19 08/24 08/27 …
+  const weekdays: { timestamp: string; close: number }[] = []
+  for (let day = 11; weekdays.length < 30; day += 1) {
+    const date = new Date(Date.UTC(2026, 7, day, 20, 0))
+    if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue
+    weekdays.push({ timestamp: date.toISOString(), close: 560 + weekdays.length })
+  }
+  const model = buildChartModel(weekdays, '1M')
+
+  // Every label but the opening bar is a Monday.
+  const labelled = model.axisLabels.slice(1).map(({ key }) => {
+    const index = Number(key.split('-')[0])
+    return new Date(weekdays[index].timestamp).getUTCDay()
+  })
+  assert.ok(labelled.length >= 3, `only ${labelled.length} week starts`)
+  assert.deepEqual([...new Set(labelled)], [1])
+})
+
+test('a year of bars labels month starts rather than 12 crowded weeks', () => {
+  const days = Array.from({ length: 252 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2025, 8, 10 + index, 20, 0)).toISOString(),
+    close: 300 + index,
+  }))
+  const model = buildChartModel(days, '1Y')
+
+  assert.ok(model.axisLabels.length <= 8, `${model.axisLabels.length} labels is a crowded axis`)
+  assert.ok(model.axisLabels.length >= 4)
+  // Ascending across the row, each label placed by its own bar.
+  const positions = model.axisLabels.map(({ x }) => x)
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
+})
