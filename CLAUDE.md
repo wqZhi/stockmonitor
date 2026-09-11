@@ -67,6 +67,10 @@ docs/testing/      TDD 与浏览器验收快照
 
 **当前口径**：参与方向投票的是 4 个板块；波动率与情绪只提供读数与背景，不投方向。`setupSectors = 3` 即 4 取 3。
 
+**快速看板的两个展示项**（均为展示指标，不参与任何门禁，未改 `ruleVersion`）：
+- **摆动枢轴支撑/阻力**（`server/market/price-levels.ts`）：252 日日线，±5 日枢轴，0.75% 聚类，按触及次数取最强、同强度取最近。该侧无枢轴则为 `undefined`，界面显示「未提供」。**不进投票、不进网格、不进任何门禁。**
+- **市场级结论**（`server/market/market-verdict.ts`）：只聚合宽度 / 轮动 / 跨资产三个全市场板块，取 SPY 的票（SMH 的 rotation 是 SMH/QQQ，不是市场读数），沿用 `rules.stage` 阈值，不引入新阈值。个股的票与已记录样本完全未动，因此 `ruleVersion` 不动——为这个视图 bump 版本会白白隔断 v0.4 尚未积累起来的样本。
+
 **个股维度**（Phase 2/3 已加，均为零数据成本）：
 - 三层回撤分解（个股 / 行业 ETF / SPY，252 日窗口），`config/sector-map.json` 维护 ticker→行业 ETF。
 - 财务安全四项（经营现金流 / 净债务EBITDA / 利息保障 / 现金短债），来自 SEC XBRL `companyfacts`。

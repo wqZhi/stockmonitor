@@ -3,6 +3,7 @@ import type { QuickViewCopy } from '../data/quickDashboard'
 import type { SignalLogEntry } from '../../server/db/signal-log'
 import type { ShadowSignalDiagnostic } from '../../server/market/shadowSignal'
 import type { ContributionComparison } from '../../server/market/contribution-comparison'
+import type { MarketVerdict } from '../../server/market/market-verdict'
 import type { CoreAssetId, SectorId } from '../types'
 
 export interface ChartPoint {
@@ -40,6 +41,8 @@ export interface DashboardApiResponse {
   success: true
   meta: DashboardMeta
   assets: readonly AssetSnapshot[]
+  /** Aggregate of the market-wide sectors only. Absent on older local servers. */
+  marketVerdict?: MarketVerdict
   pulseMetrics: readonly PulseMetric[]
   quickViews: Record<CoreAssetId, QuickViewCopy>
   detailsByAsset: Record<CoreAssetId, Record<SectorId, readonly DetailRow[]>>

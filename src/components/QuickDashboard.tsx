@@ -2,14 +2,42 @@ import { useEffect, useRef, useState } from 'react'
 
 import { sectors, type AssetSnapshot } from '../data/dashboard'
 import type { QuickViewCopy } from '../data/quickDashboard'
+import type { SignalLogEntry } from '../../server/db/signal-log'
+import type { MarketVerdict } from '../../server/market/market-verdict'
+import type { PriceLevel } from '../../server/market/price-levels'
 import { deriveSignal } from '../lib/signal'
+import { topFactors } from '../lib/quick-factors'
+import { previousStateLabel, stateLabel } from './SignalTimeline'
 import type { CoreAssetId } from '../types'
+
+/** Only the closing price is needed; accepts any richer point the chart API returns. */
+export interface SparkPoint {
+  close: number
+}
+
+export interface QuickDashboardMeta {
+  generatedAt?: string
+  marketSession?: string
+  ruleVersion?: string
+  source?: string
+  status?: 'live' | 'partial'
+}
 
 interface QuickDashboardProps {
   selectedAsset: CoreAssetId
   onSelectAsset: (asset: CoreAssetId) => void
   assets: readonly AssetSnapshot[]
   quickViews: Partial<Record<CoreAssetId, QuickViewCopy>>
+  marketVerdict?: MarketVerdict
+  sparklines?: Partial<Record<CoreAssetId, readonly SparkPoint[]>>
+  changes?: readonly SignalLogEntry[]
+  meta?: QuickDashboardMeta
+  /** Non-core watchlist symbols, so the strip replaces the standalone watchlist bar. */
+  extraSymbols?: readonly string[]
+  onSelectSymbol?: (symbol: string) => void
+  onOpenWatchlist?: () => void
+  onOpenFullAnalysis?: () => void
+  onOpenHistory?: () => void
 }
 
 interface QuickDashboardDetailProps {
@@ -220,11 +248,95 @@ export function QuickDashboardDetail({ asset, quickView, onClose }: QuickDashboa
   )
 }
 
-export function QuickDashboard({ selectedAsset, onSelectAsset, assets, quickViews }: QuickDashboardProps) {
+const EASTERN_TIME = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false,
+})
+const EASTERN_DATE = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'America/New_York', month: '2-digit', day: '2-digit',
+})
+
+function easternDay(timestamp: string): string {
+  return EASTERN_DATE.format(new Date(timestamp))
+}
+
+/** Renders "未提供" rather than a placeholder number when history cannot support a level. */
+function levelText(level: PriceLevel | undefined): { value: string; distance?: string; note: string } {
+  if (!level) return { value: '未提供', note: '近一年日线中没有该侧的摆动枢轴' }
+  return {
+    value: `${level.price.toFixed(2)} 附近`,
+    // Shown inline, not just in the tooltip: the strongest level can sit far from spot,
+    // and a bare price would read as "nearby" when it is not.
+    distance: `${level.distancePct > 0 ? '+' : ''}${(level.distancePct * 100).toFixed(1)}%`,
+    note: `${level.touches} 次触及 · 最近 ${easternDay(level.lastTouchedAt)} · 距现价 ${(level.distancePct * 100).toFixed(1)}%`,
+  }
+}
+
+function Sparkline({ points, tone }: { points: readonly SparkPoint[]; tone: 'up' | 'down' }) {
+  const closes = points.map((point) => point.close).filter((close) => Number.isFinite(close))
+  if (closes.length < 2) return <div className="quick-spark quick-spark-empty" aria-hidden="true" />
+  const min = Math.min(...closes)
+  const max = Math.max(...closes)
+  const span = max - min || 1
+  const step = 100 / (closes.length - 1)
+  const line = closes
+    .map((close, index) => `${(index * step).toFixed(2)},${(29 - ((close - min) / span) * 26).toFixed(2)}`)
+    .join(' ')
+  return (
+    <svg className={`quick-spark quick-spark-${tone}`} viewBox="0 0 100 32" preserveAspectRatio="none" role="presentation" aria-hidden="true">
+      <polygon points={`0,32 ${line} 100,32`} />
+      <polyline points={line} />
+    </svg>
+  )
+}
+
+function QuickChangeList({ entries, onOpenHistory }: { entries: readonly SignalLogEntry[]; onOpenHistory?: () => void }) {
+  const latest = entries[0]
+  const today = latest ? easternDay(latest.loggedAt) : undefined
+  const todayEntries = today === undefined ? [] : entries.filter((entry) => easternDay(entry.loggedAt) === today)
+  const isToday = latest !== undefined && easternDay(new Date().toISOString()) === today
+
+  return (
+    <section className="quick-panel" aria-labelledby="quick-changes-title">
+      <div className="quick-panel-heading">
+        <h2 id="quick-changes-title">{isToday ? '今日变化' : '最近变化'}</h2>
+        {onOpenHistory && <button type="button" className="quick-panel-link" onClick={onOpenHistory}>查看历史记录 →</button>}
+      </div>
+      {todayEntries.length === 0
+        ? <p className="quick-empty">尚无规则状态变化。系统只在状态真正切换时记录，不记录每次轮询。</p>
+        : <ol className="quick-changes">
+            {todayEntries.slice(0, 6).map((entry) => (
+              <li key={entry.id}>
+                <time dateTime={entry.loggedAt}>{EASTERN_TIME.format(new Date(entry.loggedAt))}</time>
+                <div>
+                  <strong>{entry.asset}：{previousStateLabel(entries, entry)} → {stateLabel(entry)}</strong>
+                  <p>买方 {entry.buyEvidence} · 卖方 {entry.sellEvidence} · 规则 {entry.ruleVersion}</p>
+                </div>
+              </li>
+            ))}
+          </ol>}
+    </section>
+  )
+}
+
+export function QuickDashboard({
+  selectedAsset,
+  onSelectAsset,
+  assets,
+  quickViews,
+  marketVerdict,
+  sparklines,
+  changes,
+  meta,
+  extraSymbols,
+  onSelectSymbol,
+  onOpenWatchlist,
+  onOpenFullAnalysis,
+  onOpenHistory,
+}: QuickDashboardProps) {
   const [detailAssetId, setDetailAssetId] = useState<CoreAssetId | null>(null)
   const detailAsset = detailAssetId ? assets.find((asset) => asset.id === detailAssetId) : undefined
   const detailQuickView = detailAsset ? quickViews[detailAsset.id] : undefined
-  const opportunityCount = assets.filter((asset) => asset.stage === 'SETUP').length
+  const factors = topFactors(assets)
 
   const openDetail = (assetId: CoreAssetId) => {
     onSelectAsset(assetId)
@@ -233,51 +345,132 @@ export function QuickDashboard({ selectedAsset, onSelectAsset, assets, quickView
 
   return (
     <div className="quick-dashboard">
-      <section className="quick-overview" aria-labelledby="quick-overview-title">
-        <div className="quick-overview-heading">
-          <div>
-            <h1 id="quick-overview-title">核心 ETF 快速看板</h1>
-            <p>三张卡始终同屏比较；点击卡片展开完整证据。</p>
-          </div>
-          <span>{assets.length} 个标的 · {opportunityCount} 个机会形成中</span>
+      <section className="quick-verdict" aria-labelledby="quick-verdict-title">
+        <div className="quick-verdict-main">
+          <h1 id="quick-verdict-title">今日市场结论</h1>
+          {marketVerdict
+            ? <><strong>{marketVerdict.headline}</strong><p>{marketVerdict.detail}</p></>
+            : <><strong>市场结论不可用</strong><p>三个市场级板块没有可用读数，本页不提供市场级判断。</p></>}
         </div>
-        <div className="quick-overview-grid">
-          {assets.map((asset) => {
-            const quickView = quickViews[asset.id]
-            const status = conclusionStatus(asset)
-            const canOpenDetail = quickView !== undefined
-            return (
-              <button
-                type="button"
-                key={asset.id}
-                className={`quick-overview-card quick-tone-${status.tone} ${asset.id === selectedAsset ? 'is-current' : ''} ${canOpenDetail ? '' : 'is-unavailable'}`}
-                aria-label={canOpenDetail ? `查看 ${asset.id} 详细证据` : `${asset.id} 详细数据暂不可用`}
-                aria-haspopup={canOpenDetail ? 'dialog' : undefined}
-                disabled={!canOpenDetail}
-                onClick={() => canOpenDetail && openDetail(asset.id)}
-              >
-                <span className="quick-overview-topline">
-                  <span><strong>{asset.id}</strong><small>{asset.name}</small></span>
-                  <span className="quick-status-badge"><span aria-hidden="true">{status.icon}</span>{status.label}</span>
-                </span>
-                <span className="quick-overview-conclusion">
-                  <small>综合判断</small>
-                  <strong>{quickView?.headline ?? '结论暂不可用'}</strong>
-                  {quickView && <span className="quick-overview-readout">{decisionReadout(asset, quickView)}</span>}
-                </span>
-                <span className="quick-overview-action">
-                  <span><small>当前动作</small><strong>{quickView?.action ?? '等待数据恢复'}</strong></span>
-                  <span className="quick-overview-evidence"><small>证据构成</small><strong>{evidenceComposition(asset)}</strong></span>
-                </span>
-                <span className="quick-overview-footer">
-                  <span>{canOpenDetail ? `${asset.id === selectedAsset ? '当前焦点 · ' : ''}查看详细证据` : '暂无详细数据'}</span>
-                  {canOpenDetail && <span aria-hidden="true">→</span>}
-                </span>
-              </button>
-            )
-          })}
+        <div className="quick-verdict-discipline">
+          <h2>今日执行纪律</h2>
+          {marketVerdict
+            ? <><strong>{marketVerdict.discipline}</strong><p>{marketVerdict.disciplineDetail}</p></>
+            : <><strong>维持既定计划</strong><p>结论不可用时不改变计划。本页仅供研究，不构成交易依据。</p></>}
         </div>
       </section>
+
+      <div className="quick-asset-bar">
+        <div className="quick-asset-tabs" role="group" aria-label="选择焦点标的">
+          {assets.map((asset) => (
+            <button
+              type="button"
+              key={asset.id}
+              aria-pressed={asset.id === selectedAsset}
+              onClick={() => onSelectAsset(asset.id)}
+            >
+              {asset.id}
+            </button>
+          ))}
+          {extraSymbols?.map((symbol) => (
+            <button type="button" key={symbol} onClick={() => onSelectSymbol?.(symbol)} aria-pressed={false}>{symbol}</button>
+          ))}
+          {onOpenWatchlist && <button type="button" className="quick-asset-add" onClick={onOpenWatchlist}>+ 自选</button>}
+        </div>
+        <span className="quick-asset-source">
+          数据来源：{meta?.source ?? assets[0]?.source ?? '等待真实行情'}
+          {meta?.generatedAt && ` · 美东时间 ${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}`}
+        </span>
+      </div>
+
+      <div className="quick-card-grid">
+        {assets.map((asset) => {
+          const quickView = quickViews[asset.id]
+          const status = conclusionStatus(asset)
+          const canOpenDetail = quickView !== undefined
+          const support = levelText(asset.levels?.support)
+          const resistance = levelText(asset.levels?.resistance)
+          return (
+            <button
+              type="button"
+              key={asset.id}
+              className={`quick-card quick-tone-${status.tone} ${asset.id === selectedAsset ? 'is-current' : ''} ${canOpenDetail ? '' : 'is-unavailable'}`}
+              aria-label={canOpenDetail ? `查看 ${asset.id} 详细证据` : `${asset.id} 详细数据暂不可用`}
+              aria-haspopup={canOpenDetail ? 'dialog' : undefined}
+              disabled={!canOpenDetail}
+              onClick={() => canOpenDetail && openDetail(asset.id)}
+            >
+              <span className="quick-card-head">
+                <span className="quick-card-id"><strong>{asset.id}</strong><small>{asset.name}</small></span>
+                <span className="quick-card-price">
+                  <strong>{asset.price}</strong>
+                  <small className={`quick-change-${asset.changeDirection}`}>{asset.change}</small>
+                </span>
+              </span>
+              <Sparkline points={sparklines?.[asset.id] ?? []} tone={asset.changeDirection} />
+              <span className="quick-card-rows">
+                <span className="quick-card-row quick-card-verdict-row">
+                  <small>当前判断</small>
+                  <span className="quick-card-verdict">
+                    {/* Icon + label keep the state readable without relying on colour alone. */}
+                    <span className="quick-status-badge"><span aria-hidden="true">{status.icon}</span>{status.label}</span>
+                    <strong className={`quick-text-${status.tone}`}>{quickView?.headline ?? '结论暂不可用'}</strong>
+                    {quickView && <em>{decisionReadout(asset, quickView)}</em>}
+                  </span>
+                </span>
+                <span className="quick-card-row">
+                  <small>当前动作</small><strong>{quickView?.action ?? '等待数据恢复'}</strong>
+                </span>
+                <span className="quick-card-row" title={support.note}>
+                  <small>最强支撑</small>
+                  <strong>{support.value}{support.distance && <em> {support.distance}</em>}</strong>
+                </span>
+                <span className="quick-card-row" title={resistance.note}>
+                  <small>主要阻力</small>
+                  <strong>{resistance.value}{resistance.distance && <em> {resistance.distance}</em>}</strong>
+                </span>
+                <span className="quick-card-row quick-card-evidence">
+                  <small>证据构成</small>
+                  <strong>{evidenceComposition(asset)}</strong>
+                  {canOpenDetail && <span className="quick-card-chevron" aria-hidden="true">›</span>}
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="quick-lower-grid">
+        <section className="quick-panel" aria-labelledby="quick-factors-title">
+          <div className="quick-panel-heading">
+            <h2 id="quick-factors-title">今天最重要的{factors.length > 0 ? `${factors.length} 个` : ''}因素</h2>
+            {onOpenFullAnalysis && <button type="button" className="quick-panel-link" onClick={onOpenFullAnalysis}>查看完整分析 →</button>}
+          </div>
+          {factors.length === 0
+            ? <p className="quick-empty">今天没有任何板块触发或接近阈值。</p>
+            : <ol className="quick-factors">
+                {factors.map((factor, index) => (
+                  <li key={factor.id} className={`quick-factor-${factor.tone}`}>
+                    <span className="quick-factor-index">{String(index + 1).padStart(2, '0')}</span>
+                    <div>
+                      <strong>{factor.title}{!factor.counted && <em> · 不计票</em>}</strong>
+                      <p>{factor.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>}
+        </section>
+        <QuickChangeList entries={changes ?? []} onOpenHistory={onOpenHistory} />
+      </div>
+
+      <footer className="quick-status-bar">
+        <span className={`quick-status-dot quick-status-${meta?.status ?? 'live'}`} aria-hidden="true" />
+        <strong>系统状态</strong>
+        <span>{meta?.status === 'partial' ? '部分数据降级' : '运行正常'}</span>
+        <span>规则版本 <code>{meta?.ruleVersion ?? '未载入'}</code></span>
+        <span>最后更新 {meta?.generatedAt ? `${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}（美东）` : '等待真实行情'}</span>
+        <span className="quick-status-note">阈值仍在前向验证阶段，本页仅供研究，不作为交易依据。</span>
+      </footer>
 
       {detailAsset && detailQuickView && (
         <QuickDashboardDetail

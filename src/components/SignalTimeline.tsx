@@ -22,11 +22,11 @@ const STAGE_LABEL: Record<SignalLogEntry['stage'], string> = {
   INVALIDATED: '失效',
 }
 
-function stateLabel(entry: Pick<SignalLogEntry, 'direction' | 'stage'>): string {
+export function stateLabel(entry: Pick<SignalLogEntry, 'direction' | 'stage'>): string {
   return `${DIRECTION_LABEL[entry.direction]}·${STAGE_LABEL[entry.stage]}`
 }
 
-function previousStateLabel(entries: readonly SignalLogEntry[], current: SignalLogEntry): string {
+export function previousStateLabel(entries: readonly SignalLogEntry[], current: SignalLogEntry): string {
   const index = entries.findIndex((entry) => entry.id === current.id)
   const previous = entries.slice(index + 1).find((entry) => entry.asset === current.asset)
   return previous ? stateLabel(previous) : '前态未载入'

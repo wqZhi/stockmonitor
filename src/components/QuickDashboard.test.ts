@@ -59,18 +59,84 @@ test('the fast dashboard shows SPY, QQQ, and SMH conclusions together on first r
   assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
 })
 
-test('the overview heading summarizes actionable opportunities instead of repeating tickers', () => {
+test('the focus tab bar marks the selected asset without hiding the other two cards', () => {
   const html = renderDashboard()
 
-  assert.match(html, /3 个标的 · 1 个机会形成中/)
-  assert.doesNotMatch(html, />SPY · QQQ · SMH</)
+  assert.match(html, /aria-pressed="true"[^>]*>QQQ</)
+  assert.match(html, /aria-pressed="false"[^>]*>SPY</)
+  assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
 })
 
-test('conflicted overview cards spell out the decision instead of implying progress', () => {
+test('the market verdict block states the conclusion and the discipline that follows from it', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'QQQ',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    marketVerdict: {
+      headline: '中性偏多',
+      detail: '市场宽度买方（宽度代理 5 日相对表现 +0.8%）。',
+      discipline: '正常执行定投计划',
+      disciplineDetail: '在既定策略下按计划执行。本页仅供研究，不构成交易依据。',
+      direction: 'BUY',
+      stage: 'WATCH',
+      buyEvidence: 2,
+      sellEvidence: 0,
+      countedSectors: ['breadth', 'rotation', 'crossAsset'],
+    },
+  }))
+
+  assert.match(html, /今日市场结论/)
+  assert.match(html, /中性偏多/)
+  assert.match(html, /今日执行纪律/)
+  assert.match(html, /正常执行定投计划/)
+  assert.match(html, /不构成交易依据/)
+})
+
+test('a missing market verdict says so instead of leaving a confident blank headline', () => {
+  const html = renderDashboard()
+
+  assert.match(html, /市场结论不可用/)
+  assert.match(html, /三个市场级板块没有可用读数/)
+})
+
+test('support and resistance render as 未提供 when the engine could not derive them', () => {
   const html = renderDashboard()
   const spy = overviewButton(html, 'SPY')
 
-  assert.match(spy, /综合判断/)
+  assert.match(spy, /最强支撑/)
+  assert.match(spy, /主要阻力/)
+  assert.match(spy, /未提供/)
+})
+
+test('a derived level shows its price, and its touch count rides along as the row title', () => {
+  const withLevels = assets.map((asset) => asset.id === 'SPY'
+    ? {
+        ...asset,
+        levels: {
+          support: { price: 742.15, touches: 3, lastTouchedAt: '2026-08-20T00:00:00.000Z', distancePct: -0.021 },
+          resistance: { price: 770.4, touches: 2, lastTouchedAt: '2026-09-02T00:00:00.000Z', distancePct: 0.017 },
+        },
+      }
+    : asset)
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    assets: withLevels,
+    quickViews: quickViewByAsset,
+  }))
+  const spy = overviewButton(html, 'SPY')
+
+  assert.match(spy, /742\.15 附近/)
+  assert.match(spy, /770\.40 附近/)
+  assert.match(spy, /3 次触及/)
+})
+
+test('conflicted cards spell out the decision instead of implying progress', () => {
+  const html = renderDashboard()
+  const spy = overviewButton(html, 'SPY')
+
+  assert.match(spy, /当前判断/)
   assert.match(spy, /多空抵消，暂不行动/)
 })
 

@@ -317,14 +317,14 @@ function App() {
             <button type="button" onClick={() => void dashboard.refresh()}>立即重试</button>
           </section>
         )}
-        <WatchlistBar
+        {mode !== 'quick' && <WatchlistBar
           items={watchlist.data?.items ?? []}
           selectedSymbol={selectedSymbol}
           loading={watchlist.loading}
           error={watchlist.listError}
           onSelect={setSelectedSymbol}
           onOpenManager={() => setWatchlistOpen(true)}
-        />
+        />}
         {selectedIsSingleStock && selectedWatchlistItem ? (
           <SingleStockPartialAnalysis
             item={selectedWatchlistItem}
@@ -357,7 +357,31 @@ function App() {
         ) : !isCoreAssetId(selectedSymbol) && selectedWatchlistItem ? (
           <DynamicEtfSummary item={selectedWatchlistItem} />
         ) : mode === 'quick' ? (
-          <QuickDashboard selectedAsset={selectedAsset} onSelectAsset={(asset) => setSelectedSymbol(normalizeMarketSymbol(asset))} assets={assets} quickViews={quickViews} />
+          <QuickDashboard
+            selectedAsset={selectedAsset}
+            onSelectAsset={(asset) => setSelectedSymbol(normalizeMarketSymbol(asset))}
+            assets={assets}
+            quickViews={quickViews}
+            marketVerdict={dashboard.data.marketVerdict}
+            sparklines={{
+              SPY: dashboard.data.charts.SPY['1M'],
+              QQQ: dashboard.data.charts.QQQ['1M'],
+              SMH: dashboard.data.charts.SMH['1M'],
+            }}
+            changes={dashboard.data.signalLog}
+            meta={{
+              generatedAt: dashboard.data.meta.generatedAt,
+              marketSession: dashboard.data.meta.marketSession,
+              status: dashboard.data.meta.status,
+              ruleVersion: dashboard.data.contributionComparison?.[selectedAsset]?.ruleVersion,
+              source: activeAsset.source,
+            }}
+            extraSymbols={(watchlist.data?.items ?? []).filter((item) => !item.isCoreAsset).map((item) => item.symbol)}
+            onSelectSymbol={(symbol) => setSelectedSymbol(normalizeMarketSymbol(symbol))}
+            onOpenWatchlist={() => setWatchlistOpen(true)}
+            onOpenFullAnalysis={() => changeMode('advanced')}
+            onOpenHistory={() => changeMode('advanced')}
+          />
         ) : (
           <>
             <MarketPulse metrics={pulseMetrics} />

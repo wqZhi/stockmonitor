@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { DashboardApiResponse } from '../../src/api/dashboard.ts'
+import { sectors } from '../../src/data/dashboard.ts'
 import type { AssetSnapshot, DetailRow, LeverageRiskCard, LeverageSymbol, PulseMetric } from '../../src/data/dashboard.ts'
 import type { QuickViewCopy } from '../../src/data/quickDashboard.ts'
 import { deriveSignal } from '../../src/lib/signal.ts'
@@ -58,6 +59,8 @@ import { FredProvider, type FredReading } from '../providers/fred.ts'
 import type { IndexReading } from '../providers/massive.ts'
 import { MassiveProvider } from '../providers/massive.ts'
 import type { BarsBySymbol, MarketBar, ProviderResult, ProviderStatus } from '../providers/types.ts'
+import { findPriceLevels } from './price-levels.ts'
+import { buildMarketVerdict } from './market-verdict.ts'
 import { buildChartRanges, selectLatestRegularSession } from './dashboard-charts.ts'
 import { buildContributionComparison } from './contribution-comparison.ts'
 import { getNyseTradingDay } from './nyse-calendar.ts'
@@ -179,6 +182,13 @@ export async function buildDashboard(config: ServiceConfig, now = new Date()): P
     evaluation.diagnostic,
   ])) as Record<CoreAssetId, ShadowSignalDiagnostic>
 
+  // SPY only: for SMH the rotation vote is SMH/QQQ, which is not a market reading.
+  const marketVerdict = buildMarketVerdict(
+    assets.find((asset) => asset.id === 'SPY')?.votes ?? [],
+    new Map(sectors.map((sector) => [sector.id, sector.label])),
+    rules.stage,
+  )
+
   const quickViews = Object.fromEntries(assets.map((asset) => [
     asset.id,
     buildQuickView(asset, metrics[asset.id], indices, shared, rules, now),
@@ -261,6 +271,7 @@ export async function buildDashboard(config: ServiceConfig, now = new Date()): P
       providers,
     },
     assets,
+    marketVerdict,
     pulseMetrics: buildPulseMetrics(indices, fredResult.data, shared, metrics, now, fearGreedResult.data),
     quickViews,
     detailsByAsset: Object.fromEntries(CORE_ASSETS.map((symbol) => [
@@ -357,6 +368,7 @@ export function evaluateCoreMarketBatch(input: {
         confirmations,
         confirmationsRequired,
         confirmationChecks,
+        completedDailyBars(input.daily[symbol] ?? [], input.now),
       ),
       diagnostic,
       inputTimestamp: metric.timestamp,
@@ -761,6 +773,7 @@ function buildAssetSnapshot(
   confirmations: number,
   confirmationsRequired: number,
   confirmationChecks: readonly { id: ConfirmationConditionId; met: boolean }[],
+  dailyBars: readonly MarketBar[],
 ): AssetSnapshot {
   return {
     id: metric.symbol,
@@ -776,6 +789,7 @@ function buildAssetSnapshot(
     updated: formatEasternTime(metric.timestamp),
     votes,
     confirmationChecks,
+    levels: findPriceLevels(dailyBars, metric.price),
   }
 }
 
