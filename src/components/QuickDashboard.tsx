@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { sectors, type AssetSnapshot } from '../data/dashboard'
 import type { QuickViewCopy } from '../data/quickDashboard'
 import type { SignalLogEntry } from '../../server/db/signal-log'
 import type { MarketVerdict } from '../../server/market/market-verdict'
 import type { PriceLevel } from '../../server/market/price-levels'
+import { DIRECTION_SECTORS, summarizeAsset } from '../lib/advanced-summary'
 import { deriveSignal } from '../lib/signal'
 import { topFactors } from '../lib/quick-factors'
 import { AssetTabs } from './AssetTabs'
@@ -77,7 +78,9 @@ function conclusionStatus(asset: AssetSnapshot) {
 
 function evidenceBreakdown(asset: AssetSnapshot) {
   const signal = deriveSignal(asset.votes)
-  const total = sectors.length
+  // Four sectors cast a direction vote; volatility and sentiment never do. Counting all six
+  // filed those two as "neutral evidence" and put a 6 here against 全面分析's "3 / 4".
+  const total = DIRECTION_SECTORS.length
   const neutralEvidence = Math.max(0, total - signal.buyEvidence - signal.sellEvidence)
   return {
     buy: signal.buyEvidence,
@@ -93,14 +96,18 @@ function evidenceComposition(asset: AssetSnapshot) {
   return `买方 ${breakdown.buy} · 卖方 ${breakdown.sell} · 中性 ${breakdown.neutral}`
 }
 
+/**
+ * Reads the leading side the same way 全面分析 does. Treating any buy+sell pair as a
+ * stand-off printed "多空抵消，暂不行动" under a card headed 「进入买方观察区」 whenever
+ * one side was actually ahead — the two pages described the same asset differently.
+ */
 function decisionReadout(asset: AssetSnapshot, quickView: QuickViewCopy) {
-  const breakdown = evidenceBreakdown(asset)
-  if (asset.direction === 'CONFLICT' || (breakdown.buy > 0 && breakdown.sell > 0)) {
-    return '多空抵消，暂不行动'
-  }
-  if (asset.stage === 'SETUP') return asset.direction === 'SELL' ? '卖方信号占优，等待确认' : '买方信号占优，等待确认'
-  if (asset.stage === 'WATCH') return asset.direction === 'SELL' ? '卖方证据尚不足，继续观察' : '买方证据尚不足，继续观察'
-  if (asset.stage === 'CONFIRMED') return asset.direction === 'SELL' ? '卖方条件已经确认' : '买方条件已经确认'
+  const { lead } = summarizeAsset(asset)
+  if (lead !== 'BUY' && lead !== 'SELL') return '多空抵消，暂不行动'
+  const sell = lead === 'SELL'
+  if (asset.stage === 'SETUP') return sell ? '卖方信号占优，等待确认' : '买方信号占优，等待确认'
+  if (asset.stage === 'WATCH') return sell ? '卖方证据尚不足，继续观察' : '买方证据尚不足，继续观察'
+  if (asset.stage === 'CONFIRMED') return sell ? '卖方条件已经确认' : '买方条件已经确认'
   if (asset.stage === 'INVALIDATED') return '此前判断已经失效'
   return quickView.stage.replace('Setup', '机会形成')
 }
@@ -235,11 +242,13 @@ export function QuickDashboardDetail({ asset, quickView, onClose }: QuickDashboa
         </details>
 
         <section className="quick-detail-signals" aria-labelledby={`quick-signals-title-${asset.id}`}>
-          <h3 id={`quick-signals-title-${asset.id}`}>参与本次判断：{evidence.active} 项</h3>
+          {/* Counts come from the lists they label: `evidence` is scoped to the four voting
+              sectors, while these tiles also cover the two that never vote. */}
+          <h3 id={`quick-signals-title-${asset.id}`}>参与本次判断：{activeMetrics.length} 项</h3>
           <div className="quick-tiles">
             {activeMetrics.map(renderMetricCard)}
           </div>
-          <h3 className="quick-background-title">背景指标：{evidence.neutral} 项</h3>
+          <h3 className="quick-background-title">背景指标：{backgroundMetrics.length} 项</h3>
           <div className="quick-tiles quick-tiles-background">
             {backgroundMetrics.map(renderMetricCard)}
           </div>
@@ -290,29 +299,47 @@ function Sparkline({ points, tone }: { points: readonly SparkPoint[]; tone: 'up'
   )
 }
 
+/** `v0.4-mvp~5741c878` → `v0.4`; the full string stays in the row's tooltip. */
+function shortRuleVersion(ruleVersion: string): string {
+  return ruleVersion.split('-')[0]
+}
+
 function QuickChangeList({ entries, onOpenHistory }: { entries: readonly SignalLogEntry[]; onOpenHistory?: () => void }) {
   const latest = entries[0]
   const today = latest ? easternDay(latest.loggedAt) : undefined
   const todayEntries = today === undefined ? [] : entries.filter((entry) => easternDay(entry.loggedAt) === today)
   const isToday = latest !== undefined && easternDay(new Date().toISOString()) === today
+  const visible = todayEntries.slice(0, 6)
 
   return (
     <section className="quick-panel" aria-labelledby="quick-changes-title">
       <div className="quick-panel-heading">
-        <h2 id="quick-changes-title">{isToday ? '今日变化' : '最近变化'}</h2>
+        {/* Without the date "23:10" could be yesterday or last month. */}
+        <h2 id="quick-changes-title">{isToday ? '今日变化' : `最近变化 · ${today}`}</h2>
         {onOpenHistory && <button type="button" className="quick-panel-link" onClick={onOpenHistory}>查看历史记录 →</button>}
       </div>
-      {todayEntries.length === 0
+      {visible.length === 0
         ? <p className="quick-empty">尚无规则状态变化。系统只在状态真正切换时记录，不记录每次轮询。</p>
         : <ol className="quick-changes">
-            {todayEntries.slice(0, 6).map((entry) => (
-              <li key={entry.id}>
-                <time dateTime={entry.loggedAt}>{EASTERN_TIME.format(new Date(entry.loggedAt))}</time>
-                <div>
-                  <strong>{entry.asset}：{previousStateLabel(entries, entry)} → {stateLabel(entry)}</strong>
-                  <p>买方 {entry.buyEvidence} · 卖方 {entry.sellEvidence} · 规则 {entry.ruleVersion}</p>
-                </div>
-              </li>
+            {visible.map((entry, index) => (
+              <Fragment key={entry.id}>
+                {/* Entries either side of this line came from different rules and are not
+                    comparable — hiding the version would read as one continuous history. */}
+                {index > 0 && entry.ruleVersion !== visible[index - 1].ruleVersion && (
+                  <li className="quick-change-boundary" aria-hidden="true">
+                    <span>以下为 {shortRuleVersion(entry.ruleVersion)} 规则，与上方不可直接比较</span>
+                  </li>
+                )}
+                <li>
+                  <time dateTime={entry.loggedAt}>{EASTERN_TIME.format(new Date(entry.loggedAt))}</time>
+                  <div>
+                    <strong>{entry.asset}：{previousStateLabel(entries, entry)} → {stateLabel(entry)}</strong>
+                    <p title={`规则 ${entry.ruleVersion}`}>
+                      买方 {entry.buyEvidence} · 卖方 {entry.sellEvidence} · 规则 {shortRuleVersion(entry.ruleVersion)}
+                    </p>
+                  </div>
+                </li>
+              </Fragment>
             ))}
           </ol>}
     </section>
@@ -346,15 +373,18 @@ export function QuickDashboard({
 
   return (
     <div className="quick-dashboard">
+      {/* Two headlines side by side left the reader to join them up; the connector says the
+          right-hand panel follows from the left one, without restating either claim. */}
       <section className="quick-verdict" aria-labelledby="quick-verdict-title">
         <div className="quick-verdict-main">
-          <h1 id="quick-verdict-title">今日市场结论</h1>
+          <h1 id="quick-verdict-title">今日市场</h1>
           {marketVerdict
             ? <><strong>{marketVerdict.headline}</strong><p>{marketVerdict.detail}</p></>
             : <><strong>市场结论不可用</strong><p>三个市场级板块没有可用读数，本页不提供市场级判断。</p></>}
         </div>
         <div className="quick-verdict-discipline">
-          <h2>今日执行纪律</h2>
+          <span className="quick-verdict-because" aria-hidden="true">所以</span>
+          <h2>今日行动</h2>
           {marketVerdict
             ? <><strong>{marketVerdict.discipline}</strong><p>{marketVerdict.disciplineDetail}</p></>
             : <><strong>维持既定计划</strong><p>结论不可用时不改变计划。本页仅供研究，不构成交易依据。</p></>}

@@ -43,18 +43,18 @@ test('the fast dashboard shows SPY, QQQ, and SMH conclusions together on first r
   assert.match(spy, /aria-haspopup="dialog"/)
   assert.match(spy, /方向仍有分歧/)
   assert.match(spy, /维持常规定投/)
-  assert.match(spy, /买方 1 · 卖方 1 · 中性 4/)
+  assert.match(spy, /买方 1 · 卖方 1 · 中性 2/)
   assert.doesNotMatch(spy, />2<em>\/ 6<\/em>/)
 
   assert.match(qqq, /aria-haspopup="dialog"/)
   assert.match(qqq, /买方机会正在形成/)
   assert.match(qqq, /分批观察，等待确认/)
-  assert.match(qqq, /买方 3 · 卖方 0 · 中性 3/)
+  assert.match(qqq, /买方 3 · 卖方 0 · 中性 1/)
 
   assert.match(smh, /aria-haspopup="dialog"/)
   assert.match(smh, /进入买方观察区/)
   assert.match(smh, /保持小仓位观察/)
-  assert.match(smh, /买方 2 · 卖方 0 · 中性 4/)
+  assert.match(smh, /买方 2 · 卖方 0 · 中性 2/)
 
   assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
 })
@@ -86,9 +86,9 @@ test('the market verdict block states the conclusion and the discipline that fol
     },
   }))
 
-  assert.match(html, /今日市场结论/)
+  assert.match(html, /今日市场/)
   assert.match(html, /中性偏多/)
-  assert.match(html, /今日执行纪律/)
+  assert.match(html, /今日行动/)
   assert.match(html, /正常执行定投计划/)
   assert.match(html, /不构成交易依据/)
 })
@@ -178,7 +178,7 @@ test('QQQ detail is an accessible modal containing its six independent evidence 
   assert.match(html, /QQQ/)
   assert.match(html, /参与本次判断：3 项/)
   assert.match(html, /背景指标：3 项/)
-  assert.match(html, /买方 3 · 卖方 0 · 中性 3/)
+  assert.match(html, /买方 3 · 卖方 0 · 中性 1/)
   assert.match(html, /买方信号占优，等待确认/)
   assert.match(html, /<summary>数据与计算说明<\/summary>/)
   assert.match(html, /RSI\(6\) 19\.0/)
@@ -282,4 +282,69 @@ test('each overview conclusion exposes a color class plus a visible non-color ma
     assert.match(qqq, new RegExp(`quick-tone-${tone}`))
     assert.match(qqq, new RegExp(`<span aria-hidden="true">${icon}<\\/span>${label}`))
   }
+})
+
+test('the card counts only the sectors that can cast a direction vote', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+  }))
+
+  // Four sectors vote. Using all six filed volatility and sentiment as "neutral evidence"
+  // and printed a 6 denominator against 全面分析's "3 / 4 个方向板块".
+  const compositions = html.match(/买方 \d+ · 卖方 \d+ · 中性 \d+/g) ?? []
+  assert.ok(compositions.length >= 3)
+  for (const composition of compositions) {
+    const [buy, sell, neutral] = (composition.match(/\d+/g) ?? []).map(Number)
+    assert.equal(buy + sell + neutral, 4, `${composition} does not add up to the four voting sectors`)
+  }
+})
+
+test('a leading side is never described as a stand-off', () => {
+  const smh = assets.find((asset) => asset.id === 'SMH')
+  assert.ok(smh)
+  const leaning = { ...smh, direction: 'BUY' as const, stage: 'WATCH' as const, votes: [
+    { sector: 'price' as const, direction: 'BUY' as const, strength: 'WATCH' as const, label: '短期超卖' },
+    { sector: 'breadth' as const, direction: 'SELL' as const, strength: 'WATCH' as const, label: '宽度分化' },
+    { sector: 'rotation' as const, direction: 'BUY' as const, strength: 'WATCH' as const, label: '轮动转强' },
+    { sector: 'crossAsset' as const, direction: 'NEUTRAL' as const, strength: 'NORMAL' as const, label: '跨资产中性' },
+  ] }
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SMH',
+    onSelectAsset: () => undefined,
+    assets: [leaning],
+    quickViews: quickViewByAsset,
+  }))
+
+  // 2 buy vs 1 sell is a lead, not a stand-off — the old rule fired on any non-zero pair.
+  assert.match(html, /买方证据尚不足，继续观察/)
+  assert.doesNotMatch(html, /多空抵消/)
+})
+
+test('recent changes name their day and mark where the rule version turns over', () => {
+  const base = {
+    asset: 'SPY' as const, marketSession: '盘后', direction: 'BUY' as const, stage: 'WATCH' as const,
+    buyEvidence: 2, sellEvidence: 0, price: 700, marketDataAt: '2026-09-10T20:00:00.000Z',
+    outcomes: { '1d': { horizon: '1d' as const }, '3d': { horizon: '3d' as const }, '5d': { horizon: '5d' as const } },
+  }
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'SPY',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    changes: [
+      { ...base, id: 1, loggedAt: '2026-09-10T23:10:00.000Z', ruleVersion: 'v0.4-mvp~5741c878' },
+      { ...base, id: 2, loggedAt: '2026-09-10T20:15:00.000Z', ruleVersion: 'v0.3-mvp~b320afba' },
+    ],
+  }))
+
+  // "23:10" alone could be yesterday or last month.
+  assert.match(html, /最近变化 · 09\/10/)
+  // The two rows came from different rules and are not comparable.
+  assert.match(html, /以下为 v0\.3 规则，与上方不可直接比较/)
+  // The hash is audit detail, not headline text — short form outside, full value in the title.
+  assert.match(html, /规则 v0\.4</)
+  assert.match(html, /title="规则 v0\.4-mvp~5741c878"/)
 })

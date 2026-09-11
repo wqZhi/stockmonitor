@@ -128,7 +128,8 @@ button { cursor: pointer; }
   background: #fff; border: 1px solid #dde3ec; border-radius: 12px; box-shadow: 0 8px 24px rgba(34,50,76,.045);
 }
 .quick-verdict-main { padding: 26px 30px 28px; }
-.quick-verdict-discipline { padding: 26px 30px 28px; border-left: 1px solid #e7ebf2; }
+.quick-verdict-discipline { position: relative; padding: 26px 30px 28px; border-left: 1px solid #e7ebf2; }
+.quick-verdict-because { position: absolute; top: 30px; left: -20px; padding: 3px 8px; color: #6f7c90; background: #fff; border: 1px solid #e2e7ef; border-radius: 999px; font-size: 10px; font-weight: 750; }
 .quick-verdict h1, .quick-verdict h2 { margin: 0; color: #6f7c90; font-size: 12px; font-weight: 750; letter-spacing: .01em; }
 .quick-verdict strong { display: block; margin: 14px 0 12px; color: #1b2637; font-size: 38px; line-height: 1.1; letter-spacing: -.04em; }
 .quick-verdict-discipline strong { font-size: 30px; }
@@ -192,7 +193,7 @@ button { cursor: pointer; }
 .quick-text-conflict { color: #9a6809 !important; }
 
 /* --- 下方两栏 --- */
-.quick-lower-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+.quick-lower-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .quick-panel { padding: 20px 24px 22px; background: #fff; border: 1px solid #dde3ec; border-radius: 12px; box-shadow: 0 8px 24px rgba(34,50,76,.045); }
 .quick-panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
 .quick-panel-heading h2 { margin: 0; color: #1f2a3c; font-size: 16px; letter-spacing: -.02em; }
@@ -211,6 +212,8 @@ button { cursor: pointer; }
 .quick-factor-sell .quick-factor-index { color: #c74444; }
 .quick-changes li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; padding: 15px 0; border-bottom: 1px solid #eef1f6; }
 .quick-changes time { color: #78849a; font-size: 12px; font-variant-numeric: tabular-nums; }
+.quick-changes .quick-change-boundary { display: block; padding: 10px 0 0; border-bottom: 0; }
+.quick-change-boundary span { display: block; padding: 5px 9px; color: #7a6328; background: #fdf8ec; border: 1px solid #f0e4c8; border-radius: 6px; font-size: 10px; font-weight: 650; }
 .quick-changes strong { color: #22304a; font-size: 13px; }
 
 /* --- 底部状态条 --- */
