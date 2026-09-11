@@ -277,6 +277,12 @@ function ContributionComparisonSummary({ comparison }: { comparison: Contributio
         <div><span>成熟样本</span><strong>{comparison.maturedSampleCount ?? 0} / {comparison.requiredSamples}</strong></div>
         <div><span>月度基准批次</span><strong>{comparison.contributions} / {comparison.requiredContributions}</strong></div>
       </div>
+      <p className="comparison-why">
+        {comparison.cohortStartedAt
+          ? `规则 ${comparison.ruleVersion} 于 ${formatNewYorkDate(comparison.cohortStartedAt) ?? '—'} 启用，样本池按规则版本隔离，从那天重新计数；此前版本的样本仍保留，但不计入这一格。`
+          : '样本池尚未建立：当前规则版本还没有产生可计的信号。'}
+        {conclusionHorizon(comparison) && ` 月度基准批次每月最多 +1，满 ${comparison.requiredContributions} 次最早要到 ${conclusionHorizon(comparison)}。`}
+      </p>
       {comparison.conclusionAllowed ? (
         <div className="comparison-results">
           <div><span>雷达等待确认</span><strong>{formatSignedPercent(comparison.radar.returnPct)}</strong></div>
@@ -311,6 +317,25 @@ function formatNewYorkDate(timestamp: string): string | undefined {
     month: '2-digit',
     day: '2-digit',
   }).format(date)
+}
+
+/**
+ * The month the batch counter can first be full. It advances once per calendar month, so
+ * the panel would otherwise show 0/20 for years with nothing saying how long that is.
+ */
+function conclusionHorizon(comparison: ContributionComparison): string | undefined {
+  if (!comparison.cohortStartedAt || comparison.requiredContributions <= 0) return undefined
+  const started = new Date(comparison.cohortStartedAt)
+  if (!Number.isFinite(started.getTime())) return undefined
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: 'numeric',
+  }).formatToParts(started)
+  const year = Number(parts.find(({ type }) => type === 'year')?.value)
+  const month = Number(parts.find(({ type }) => type === 'month')?.value)
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return undefined
+  // The first batch lands the month after the cohort starts, so the Nth is N months on.
+  const absolute = (year * 12 + (month - 1)) + comparison.requiredContributions
+  return `${Math.floor(absolute / 12)}年${(absolute % 12) + 1}月`
 }
 
 function formatNextCohortMonth(timestamp: string): string | undefined {

@@ -327,18 +327,20 @@ button { cursor: pointer; }
 .signal-marker-connector { stroke: #8b98aa; stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .signal-marker-layer { position: absolute; inset: 0 38px 0 0; pointer-events: none; }
 .signal-marker { position: absolute; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: help; outline: none; pointer-events: auto; transform: translate(-50%, -50%); }
-.signal-marker-shape { position: absolute; inset: 6px; display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; }
-.signal-marker-setup .signal-dot-shape { border: 2px solid #d48a0b; background: #fff; }
-.signal-marker-confirmed .signal-dot-shape { border: 2px solid #fff; background: #20a562; }
-.signal-invalidated-shape { inset: 3px; color: #c74444; border: 1px solid #f2caca; background: #fff; font-size: 17px; font-weight: 700; line-height: 1; }
+.signal-marker-shape { position: absolute; inset: 5px; display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; }
+.signal-marker-setup .signal-dot-shape { border: 2.5px solid #c67f05; background: #fff; }
+.signal-marker-confirmed .signal-dot-shape { border: 2px solid #fff; background: #158b4f; box-shadow: 0 0 0 1px #158b4f; }
+.signal-invalidated-shape { inset: 2px; color: #bd3535; border: 1px solid #edbfbf; background: #fff; font-size: 18px; font-weight: 800; line-height: 1; }
 .signal-marker:hover, .signal-marker:focus-visible { z-index: 2; filter: drop-shadow(0 1px 3px rgba(28, 44, 70, .35)); }
 .signal-marker:focus-visible .signal-marker-shape { box-shadow: 0 0 0 2px #153b8f; }
 .signal-marker-count { position: absolute; top: -3px; right: -3px; display: grid; min-width: 13px; height: 13px; place-items: center; padding: 0 3px; box-sizing: border-box; color: #fff; background: #445572; border: 1px solid #fff; border-radius: 7px; font-size: 8px; font-weight: 800; }
 /* A superseded rule version reads as a draft: dashed outline, held back. */
-.signal-marker.is-historical { opacity: .72; }
-.signal-marker.is-historical .signal-marker-shape { border-style: dashed; }
+/* A dashed 2px border on a 14px circle is six 2px dashes — noise, not a pattern. A grey
+   halo survives at this size without taking the stage colour away. */
+.signal-marker.is-historical { opacity: .95; }
+.signal-marker.is-historical .signal-marker-shape { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px #9aa6b8; }
 .signal-marker.is-historical:hover, .signal-marker.is-historical:focus-visible { opacity: 1; }
-.legend-historical { border: 2px dashed #97a3b5; background: #fff; }
+.legend-historical { border: 2px solid #c67f05; background: #fff; box-shadow: 0 0 0 1px #fff, 0 0 0 2px #9aa6b8; }
 .signal-marker-tooltip { position: absolute; left: 20px; top: -9px; display: grid; gap: 7px; width: max-content; max-width: 260px; padding: 7px 9px; color: #fff; background: #17243a; border: 1px solid #fff; border-radius: 5px; font-size: 10px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
 .signal-marker-tooltip.is-left { right: 20px; left: auto; }
 .signal-tooltip-entry { display: grid; gap: 2px; }
@@ -383,6 +385,7 @@ button { cursor: pointer; }
 .comparison-heading span { padding: 2px 6px; color: #8b640d; background: #fff5dc; border-radius: 9px; font-size: 9px; font-weight: 750; }
 .comparison-heading b { color: #66748a; font-size: 9px; font-weight: 700; }
 .contribution-comparison p { margin: 6px 0 5px; color: #56657a; font-size: 10px; }
+.contribution-comparison .comparison-why { margin: 8px 0 6px; padding: 8px 10px; color: #5b5030; background: #fdf8ec; border: 1px solid #f0e4c8; border-radius: 6px; line-height: 1.55; }
 .contribution-comparison small { display: block; color: #8a95a6; font-size: 8.5px; line-height: 1.4; }
 .comparison-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 6px; }
 .comparison-progress div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid #e3e8f0; border-radius: 5px; background: #fff; }

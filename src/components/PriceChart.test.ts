@@ -612,3 +612,31 @@ test('a year of bars labels month starts rather than 12 crowded weeks', () => {
   const positions = model.axisLabels.map(({ x }) => x)
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
 })
+
+test('the validation panel says why its counters are zero and when they could fill', () => {
+  const html = renderToStaticMarkup(createElement(PriceChart, {
+    asset,
+    range: '1M',
+    onRangeChange: () => undefined,
+    points: dailyPoints,
+    comparison: { ...researchComparison, cohortStartedAt: '2026-09-10T20:00:00.000Z', requiredContributions: 20 },
+  }))
+
+  // The counter restarted because the rules changed, which the page never used to say.
+  assert.match(html, /样本池按规则版本隔离，从那天重新计数/)
+  // One batch per month from 2026-10 means the 20th lands in 2028-05.
+  assert.match(html, /满 20 次最早要到 2028年5月/)
+})
+
+test('a cohort that has not started yet says so instead of projecting a date', () => {
+  const html = renderToStaticMarkup(createElement(PriceChart, {
+    asset,
+    range: '1M',
+    onRangeChange: () => undefined,
+    points: dailyPoints,
+    comparison: { ...researchComparison, cohortStartedAt: undefined },
+  }))
+
+  assert.match(html, /样本池尚未建立/)
+  assert.doesNotMatch(html, /最早要到/)
+})
