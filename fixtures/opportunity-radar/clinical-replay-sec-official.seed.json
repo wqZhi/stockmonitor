@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "checkpoint": "sec-official-excerpt-seed-v1",
+  "corpusKind": "SEC_OFFICIAL_EXCERPT",
+  "sourcePolicy": "Official SEC Archives URLs with bounded excerpts for rule calibration; event dates are normalized to day precision.",
+  "items": [
+    {
+      "sourceItem": {
+        "accession": "0001193125-25-318429",
+        "cik": "1472012",
+        "form": "8-K",
+        "acceptedAt": "2025-12-15T00:00:00.000Z",
+        "observedAt": "2025-12-15T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1472012/000119312525318429/d793961d8k.htm",
+        "title": "Immunome Phase 3 RINGSIDE topline data",
+        "companyName": "Immunome, Inc."
+      },
+      "ticker": "IMNM",
+      "issuer": "Immunome, Inc.",
+      "sampleId": "sec-imnm-ringside-2025",
+      "text": "Immunome announced positive topline data from the global pivotal Phase 3 RINGSIDE clinical trial. The trial met its primary endpoint of improving progression-free survival. Varegacestat had a manageable safety profile.",
+      "evidenceExcerpt": "The trial met its primary endpoint",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-205099",
+        "cik": "1590750",
+        "form": "8-K",
+        "acceptedAt": "2026-05-05T00:00:00.000Z",
+        "observedAt": "2026-05-05T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1590750/000119312526205099/d20977dex991.htm",
+        "title": "Viridian REVEAL-2 topline results",
+        "companyName": "Viridian Therapeutics, Inc."
+      },
+      "ticker": "VRDN",
+      "issuer": "Viridian Therapeutics, Inc.",
+      "sampleId": "sec-vrdn-reveal2-2026",
+      "text": "Viridian announced positive topline data from the REVEAL-2 phase 3 clinical trial. REVEAL-2 met its primary endpoint. Elegrobart was generally well tolerated with a safety profile consistent with REVEAL-1.",
+      "evidenceExcerpt": "REVEAL-2 met its primary endpoint",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-065159",
+        "cik": "1583648",
+        "form": "8-K",
+        "acceptedAt": "2026-02-24T00:00:00.000Z",
+        "observedAt": "2026-02-24T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1583648/000119312526065159/pvla-ex99_1.htm",
+        "title": "Palvella SELVA topline results",
+        "companyName": "Palvella Therapeutics, Inc."
+      },
+      "ticker": "PVLA",
+      "issuer": "Palvella Therapeutics, Inc.",
+      "sampleId": "sec-pvla-selva-2026",
+      "text": "Palvella announced positive topline results from its Phase 3 SELVA clinical study. The Phase 3 trial met its primary endpoint. QTORIN rapamycin was well-tolerated.",
+      "evidenceExcerpt": "The Phase 3 trial met its primary endpoint",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-24-169805",
+        "cik": "1534133",
+        "form": "8-K",
+        "acceptedAt": "2024-06-27T00:00:00.000Z",
+        "observedAt": "2024-06-27T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1534133/000119312524169805/d124614dex991.htm",
+        "title": "CalciMedica CARPO topline data",
+        "companyName": "CalciMedica Inc."
+      },
+      "ticker": "CALC",
+      "issuer": "CalciMedica Inc.",
+      "sampleId": "sec-calc-carpo-2024",
+      "text": "CalciMedica announced positive topline data from the randomized Phase 2b CARPO trial. The primary endpoint of median time to solid food tolerance showed a statistically significant dose response. Auxora was well-tolerated.",
+      "evidenceExcerpt": "The primary endpoint of median time to solid food tolerance",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_2B",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-25-310516",
+        "cik": "1818794",
+        "form": "8-K",
+        "acceptedAt": "2025-12-08T00:00:00.000Z",
+        "observedAt": "2025-12-08T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1818794/000119312525310516/d16518d8k.htm",
+        "title": "Dyne DELIVER REC topline results",
+        "companyName": "Dyne Therapeutics, Inc."
+      },
+      "ticker": "DYN",
+      "issuer": "Dyne Therapeutics, Inc.",
+      "sampleId": "sec-dyn-deliver-2025",
+      "text": "Dyne announced positive topline results from the Registrational Expansion Cohort of its Phase 1/2 DELIVER trial. The REC met its primary endpoint, and z-rostudirsen continued to demonstrate a favorable safety profile.",
+      "evidenceExcerpt": "Phase 1/2 DELIVER trial",
+      "expected": {
+        "qualified": false,
+        "phase": "OTHER",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001437749-24-029936",
+        "cik": "946486",
+        "form": "8-K",
+        "acceptedAt": "2024-09-25T00:00:00.000Z",
+        "observedAt": "2024-09-25T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/946486/000143774924029936/ex_727011.htm",
+        "title": "Windtree SEISMiC Extension topline results",
+        "companyName": "Windtree Therapeutics, Inc."
+      },
+      "ticker": "WINT",
+      "issuer": "Windtree Therapeutics, Inc.",
+      "sampleId": "sec-wint-seismic-2024",
+      "text": "Windtree announced positive topline results from its Phase 2b SEISMiC Extension Study of istaroxime. The study met its primary endpoint in significantly improving systolic blood pressure. The safety profile was favorable and generally consistent with prior trials.",
+      "evidenceExcerpt": "The study met its primary endpoint",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_2B",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001140361-24-032080",
+        "cik": "1453687",
+        "form": "8-K",
+        "acceptedAt": "2024-07-02T00:00:00.000Z",
+        "observedAt": "2024-07-02T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1453687/000114036124032080/ef20031962_ex99-2.htm",
+        "title": "Cartesian Descartes-08 topline results",
+        "companyName": "Cartesian Therapeutics, Inc."
+      },
+      "ticker": "RNAC",
+      "issuer": "Cartesian Therapeutics, Inc.",
+      "sampleId": "sec-rnac-descartes08-2024",
+      "text": "Cartesian announced positive topline results from its Phase 2b trial of Descartes-08. The trial achieved its primary endpoint with statistical significance. Descartes-08 continued to demonstrate a favorable safety profile.",
+      "evidenceExcerpt": "The trial achieved its primary endpoint",
+      "expected": {
+        "qualified": true,
+        "phase": "PHASE_2B",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-097577",
+        "cik": "1582313",
+        "form": "8-K",
+        "acceptedAt": "2026-03-09T00:00:00.000Z",
+        "observedAt": "2026-03-09T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1582313/000119312526097577/d107087dex991.htm",
+        "title": "Xenon X-TOLE2 topline data",
+        "companyName": "Xenon Pharmaceuticals Inc."
+      },
+      "ticker": "XENE",
+      "issuer": "Xenon Pharmaceuticals Inc.",
+      "sampleId": "sec-xene-xtole2-2026",
+      "text": "Xenon announced positive topline data from the Phase 3 X-TOLE2 study. X-TOLE2 met its primary endpoint in both dose groups. Azetukalner was generally well-tolerated with a safety and tolerability profile consistent with the Phase 2b study.",
+      "evidenceExcerpt": "X-TOLE2 met its primary endpoint",
+      "expected": {
+        "qualified": false,
+        "phase": "UNCLEAR",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-25-045309",
+        "cik": "894158",
+        "form": "8-K",
+        "acceptedAt": "2025-05-07T00:00:00.000Z",
+        "observedAt": "2025-05-07T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/894158/000110465925045309/tm2514050d1_8k.htm",
+        "title": "Theriva VIRAGE topline outcomes",
+        "companyName": "Theriva Biologics, Inc."
+      },
+      "ticker": "TOVX",
+      "issuer": "Theriva Biologics, Inc.",
+      "sampleId": "sec-tovx-virage-2025",
+      "text": "Theriva announced positive topline outcomes from the VIRAGE Phase 2b clinical trial. In the primary endpoint analysis, overall survival was 10.8 months with VCN-01 plus standard of care versus 8.6 months with standard of care.",
+      "evidenceExcerpt": "positive topline outcomes from the VIRAGE Phase 2b clinical trial",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_2B",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "UNCLEAR",
+        "safety": "UNCLEAR"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001628280-26-018211",
+        "cik": "1649904",
+        "form": "8-K",
+        "acceptedAt": "2026-03-16T00:00:00.000Z",
+        "observedAt": "2026-03-16T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1649904/000162828026018211/ex991rytm20260616emanatepr.htm",
+        "title": "Rhythm EMANATE topline results",
+        "companyName": "Rhythm Pharmaceuticals, Inc."
+      },
+      "ticker": "RYTM",
+      "issuer": "Rhythm Pharmaceuticals, Inc.",
+      "sampleId": "sec-rytm-emanate-2026",
+      "text": "Rhythm announced topline results from the global Phase 3 EMANATE trial. The four substudies did not meet pre-specified primary endpoints.",
+      "evidenceExcerpt": "did not meet pre-specified primary endpoints",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "UNCLEAR"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001645113-26-000053",
+        "cik": "1645113",
+        "form": "8-K",
+        "acceptedAt": "2026-06-17T00:00:00.000Z",
+        "observedAt": "2026-06-17T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1645113/000164511326000053/tridentdatapr.htm",
+        "title": "Novocure TRIDENT topline data",
+        "companyName": "Novocure"
+      },
+      "ticker": "NVCR",
+      "issuer": "Novocure",
+      "sampleId": "sec-nvcr-trident-2026",
+      "text": "Novocure announced topline data from the Phase 3 TRIDENT trial. TRIDENT did not meet its primary endpoint. Results demonstrated a durable survival benefit in both arms, and no new safety signals were observed.",
+      "evidenceExcerpt": "TRIDENT did not meet its primary endpoint",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001558370-24-013565",
+        "cik": "1267813",
+        "form": "8-K",
+        "acceptedAt": "2024-10-24T00:00:00.000Z",
+        "observedAt": "2024-10-24T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1267813/000155837024013565/mrns-20241024xex99d1.htm",
+        "title": "Marinus TrustTSC topline results",
+        "companyName": "Marinus Pharmaceuticals, Inc."
+      },
+      "ticker": "MRNS",
+      "issuer": "Marinus Pharmaceuticals, Inc.",
+      "sampleId": "sec-mrns-trusttsc-2024",
+      "text": "Marinus announced topline results from the Phase 3 TrustTSC trial. The trial did not meet the primary endpoint. Ganaxolone was generally well-tolerated with a safety profile consistent with previous clinical trials.",
+      "evidenceExcerpt": "The trial did not meet the primary endpoint",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-20-126123",
+        "cik": "1137883",
+        "form": "8-K",
+        "acceptedAt": "2020-11-17T00:00:00.000Z",
+        "observedAt": "2020-11-17T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1137883/000110465920126123/tm2036209d1_ex99-1.htm",
+        "title": "BrainStorm NurOwn Phase 3 topline results",
+        "companyName": "BrainStorm Cell Therapeutics Inc."
+      },
+      "ticker": "BCLI",
+      "issuer": "BrainStorm Cell Therapeutics Inc.",
+      "sampleId": "sec-bcli-nurown-2020",
+      "text": "BrainStorm announced topline results from its Phase 3 NurOwn clinical trial. The clinical trial did not meet statistical significance in the primary efficacy endpoint. NurOwn was generally well tolerated.",
+      "evidenceExcerpt": "did not meet statistical significance in the primary efficacy endpoint",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-21-366669",
+        "cik": "1743881",
+        "form": "8-K",
+        "acceptedAt": "2021-12-27T00:00:00.000Z",
+        "observedAt": "2021-12-27T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1743881/000119312521366669/d285149dex991.htm",
+        "title": "BridgeBio ATTRibute-CM topline results",
+        "companyName": "BridgeBio Pharma, Inc."
+      },
+      "ticker": "BBIO",
+      "issuer": "BridgeBio Pharma, Inc.",
+      "sampleId": "sec-bbio-attribute-2021",
+      "text": "BridgeBio reported Month 12 topline results from the Phase 3 ATTRibute-CM study. ATTRibute-CM did not meet its primary endpoint at Month 12. Acoramidis was generally well-tolerated with no safety signals of clinical concern identified.",
+      "evidenceExcerpt": "ATTRibute-CM did not meet its primary endpoint",
+      "expected": {
+        "qualified": false,
+        "phase": "PHASE_3",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "NO_EXPLICIT_NEW_SIGNAL"
+      }
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-20-043387",
+        "cik": "1544227",
+        "form": "8-K",
+        "acceptedAt": "2020-04-06T00:00:00.000Z",
+        "observedAt": "2020-04-06T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1544227/000110465920043387/tm2015079d1_ex99-1.htm",
+        "title": "Millendo ZEPHYR topline results",
+        "companyName": "Millendo Therapeutics"
+      },
+      "ticker": "MLND",
+      "issuer": "Millendo Therapeutics",
+      "sampleId": "sec-mlnd-zephyr-2020",
+      "text": "Millendo announced topline results from the pivotal Phase 2b/3 ZEPHYR study. Livoletide did not achieve statistically significant improvement in the primary endpoint, and the company discontinued the program.",
+      "evidenceExcerpt": "Phase 2b/3 ZEPHYR study",
+      "expected": {
+        "qualified": false,
+        "phase": "UNCLEAR",
+        "resultType": "TOPLINE",
+        "primaryEndpoint": "NOT_MET",
+        "safety": "UNCLEAR"
+      }
+    }
+  ]
+}

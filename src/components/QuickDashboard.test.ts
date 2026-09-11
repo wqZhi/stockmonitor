@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import { assets } from '../data/dashboard.ts'
+import { quickViewByAsset } from '../data/quickDashboard.ts'
+import type { Direction, SignalStage } from '../types.ts'
+import { QuickDashboard, QuickDashboardDetail, quickDetailFocusableSelector } from './QuickDashboard.tsx'
+
+function renderDashboard() {
+  return renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'QQQ',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+  }))
+}
+
+function renderDetail(assetId: 'SPY' | 'QQQ' | 'SMH' = 'QQQ') {
+  const asset = assets.find((item) => item.id === assetId)
+  assert.ok(asset)
+
+  return renderToStaticMarkup(createElement(QuickDashboardDetail, {
+    asset,
+    quickView: quickViewByAsset[assetId],
+    onClose: () => undefined,
+  }))
+}
+
+function overviewButton(html: string, assetId: 'SPY' | 'QQQ' | 'SMH') {
+  const match = html.match(new RegExp(`<button[^>]*aria-label="查看 ${assetId} 详细证据"[^>]*>[\\s\\S]*?<\\/button>`))
+  assert.ok(match, `expected an accessible overview button for ${assetId}`)
+  return match[0]
+}
+
+test('the fast dashboard shows SPY, QQQ, and SMH conclusions together on first render', () => {
+  const html = renderDashboard()
+  const spy = overviewButton(html, 'SPY')
+  const qqq = overviewButton(html, 'QQQ')
+  const smh = overviewButton(html, 'SMH')
+
+  assert.match(spy, /aria-haspopup="dialog"/)
+  assert.match(spy, /方向仍有分歧/)
+  assert.match(spy, /维持常规定投/)
+  assert.match(spy, /买方 1 · 卖方 1 · 中性 4/)
+  assert.doesNotMatch(spy, />2<em>\/ 6<\/em>/)
+
+  assert.match(qqq, /aria-haspopup="dialog"/)
+  assert.match(qqq, /买方机会正在形成/)
+  assert.match(qqq, /分批观察，等待确认/)
+  assert.match(qqq, /买方 3 · 卖方 0 · 中性 3/)
+
+  assert.match(smh, /aria-haspopup="dialog"/)
+  assert.match(smh, /进入买方观察区/)
+  assert.match(smh, /保持小仓位观察/)
+  assert.match(smh, /买方 2 · 卖方 0 · 中性 4/)
+
+  assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
+})
+
+test('the overview heading summarizes actionable opportunities instead of repeating tickers', () => {
+  const html = renderDashboard()
+
+  assert.match(html, /3 个标的 · 1 个机会形成中/)
+  assert.doesNotMatch(html, />SPY · QQQ · SMH</)
+})
+
+test('conflicted overview cards spell out the decision instead of implying progress', () => {
+  const html = renderDashboard()
+  const spy = overviewButton(html, 'SPY')
+
+  assert.match(spy, /综合判断/)
+  assert.match(spy, /多空抵消，暂不行动/)
+})
+
+test('the overview keeps detailed evidence out of the fast path', () => {
+  const html = renderDashboard()
+
+  assert.doesNotMatch(html, /6 项独立证据/)
+  assert.doesNotMatch(html, /RSI\(6\) 19\.0/)
+  assert.doesNotMatch(html, /价格、波动率和市场宽度三个独立板块/)
+})
+
+test('the overview keeps an asset card visible when its quick view copy is missing', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'QQQ',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: {
+      SPY: quickViewByAsset.SPY,
+      SMH: quickViewByAsset.SMH,
+    },
+  }))
+
+  const qqq = html.match(/<button[^>]*aria-label="QQQ 详细数据暂不可用"[^>]*>[\s\S]*?<\/button>/)?.[0]
+  assert.ok(qqq, 'expected QQQ to remain visible with unavailable copy')
+  assert.match(qqq, /disabled/)
+  assert.match(qqq, /结论暂不可用/)
+  assert.match(qqq, /等待数据恢复/)
+  assert.doesNotMatch(qqq, /aria-haspopup="dialog"/)
+  assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 2)
+})
+
+test('QQQ detail is an accessible modal containing its six independent evidence items', () => {
+  const html = renderDetail('QQQ')
+
+  assert.match(html, /role="dialog"/)
+  assert.match(html, /aria-modal="true"/)
+  assert.match(html, /aria-labelledby="quick-detail-title-QQQ"/)
+  assert.match(html, /id="quick-detail-title-QQQ"/)
+  assert.match(html, /QQQ/)
+  assert.match(html, /参与本次判断：3 项/)
+  assert.match(html, /背景指标：3 项/)
+  assert.match(html, /买方 3 · 卖方 0 · 中性 3/)
+  assert.match(html, /买方信号占优，等待确认/)
+  assert.match(html, /<summary>数据与计算说明<\/summary>/)
+  assert.match(html, /RSI\(6\) 19\.0/)
+  assert.match(html, /VXN 分位 94%/)
+  assert.match(html, /参与度 38%/)
+  assert.match(html, /SMH \/ QQQ 趋稳/)
+  assert.match(html, /US10Y 4\.659%/)
+  assert.match(html, /恐惧与贪婪 37/)
+  assert.equal((html.match(/quick-signal-tile/g) ?? []).length, 6)
+})
+
+test('detail evidence explains current value, reference condition, and decision impact', () => {
+  const html = renderDetail('SPY')
+
+  assert.equal((html.match(/>当前值</g) ?? []).length, 6)
+  assert.equal((html.match(/>参考条件</g) ?? []).length, 6)
+  assert.match(html, /对结论 \+1/)
+  assert.match(html, /对结论 −1/)
+  assert.match(html, /不计入方向判断/)
+})
+
+test('detail prioritizes sell and buy evidence before neutral background metrics', () => {
+  const html = renderDetail('SPY')
+  const sellIndex = html.indexOf('卖方·已触发')
+  const buyIndex = html.indexOf('买方·已触发')
+  const neutralIndex = html.indexOf('中性·未触发')
+
+  assert.ok(sellIndex >= 0)
+  assert.ok(buyIndex > sellIndex)
+  assert.ok(neutralIndex > buyIndex)
+})
+
+test('detail modal uses explicit buy, sell, and neutral metric states', () => {
+  const html = renderDetail('SPY')
+
+  assert.match(html, /买方·已触发/)
+  assert.match(html, /卖方·已触发/)
+  assert.match(html, /中性·未触发/)
+  assert.doesNotMatch(html, /<span class="quick-tile-state">已触发<\/span>/)
+  assert.doesNotMatch(html, /<span class="quick-tile-state">正常<\/span>/)
+})
+
+test('detail modal exposes a keyboard-reachable close control with an accessible name', () => {
+  const html = renderDetail('QQQ')
+
+  assert.match(html, /<button[^>]*type="button"[^>]*aria-label="关闭 QQQ 详细数据"[^>]*>/)
+  assert.doesNotMatch(html, /tabindex="-1"[^>]*aria-label="关闭 QQQ 详细数据"/)
+})
+
+test('detail modal focus trap includes disclosure and form controls', () => {
+  assert.match(quickDetailFocusableSelector, /button:not\(:disabled\)/)
+  assert.match(quickDetailFocusableSelector, /summary/)
+  assert.match(quickDetailFocusableSelector, /input:not\(:disabled\)/)
+  assert.match(quickDetailFocusableSelector, /select:not\(:disabled\)/)
+  assert.match(quickDetailFocusableSelector, /textarea:not\(:disabled\)/)
+  assert.match(quickDetailFocusableSelector, /\[tabindex\]:not\(\[tabindex="-1"\]\)/)
+})
+
+test('a neutral detail metric stays normal when its threshold copy says observe', () => {
+  const smh = quickViewByAsset.SMH
+  const quickView = {
+    ...smh,
+    metrics: smh.metrics.map((metric) => metric.sector === 'volatility'
+      ? { ...metric, threshold: '观察：≥ 24' }
+      : metric),
+  }
+  const asset = assets.find((item) => item.id === 'SMH')
+  assert.ok(asset)
+  const html = renderToStaticMarkup(createElement(QuickDashboardDetail, {
+    asset,
+    quickView,
+    onClose: () => undefined,
+  }))
+
+  assert.match(html, /<strong>波动率<\/strong><span class="quick-tile-state">中性·未触发<\/span>/)
+})
+
+test('each overview conclusion exposes a color class plus a visible non-color marker', () => {
+  const cases: readonly [SignalStage, Direction, string, string, string][] = [
+    ['NORMAL', 'BUY', 'normal', '○', '正常'],
+    ['NORMAL', 'SELL', 'normal', '○', '正常'],
+    ['WATCH', 'BUY', 'watch', '◐', '观察'],
+    ['SETUP', 'BUY', 'setup', '!', '机会形成'],
+    ['CONFIRMED', 'BUY', 'confirmed', '↑', '买方确认'],
+    ['CONFIRMED', 'SELL', 'sell', '↓', '卖方确认'],
+    ['INVALIDATED', 'BUY', 'invalidated', '×', '已失效'],
+  ]
+
+  for (const [stage, direction, tone, icon, label] of cases) {
+    const stagedAssets = assets.map((asset) => asset.id === 'QQQ'
+      ? { ...asset, stage, direction }
+      : asset)
+    const html = renderToStaticMarkup(createElement(QuickDashboard, {
+      selectedAsset: 'QQQ',
+      onSelectAsset: () => undefined,
+      assets: stagedAssets,
+      quickViews: quickViewByAsset,
+    }))
+    const qqq = overviewButton(html, 'QQQ')
+
+    assert.match(qqq, new RegExp(`quick-tone-${tone}`))
+    assert.match(qqq, new RegExp(`<span aria-hidden="true">${icon}<\\/span>${label}`))
+  }
+})

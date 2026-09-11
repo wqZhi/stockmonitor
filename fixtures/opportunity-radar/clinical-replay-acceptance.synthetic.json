@@ -1,0 +1,607 @@
+{
+  "version": 1,
+  "checkpoint": "synthetic-acceptance-v1",
+  "items": [
+    {
+      "sourceItem": {
+        "accession": "0007000001-26-000001",
+        "cik": "7000001",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:01.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000001/000700000126000001/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 1, Inc."
+      },
+      "ticker": "RBIO1",
+      "issuer": "Radar Bio 1, Inc.",
+      "text": "The Phase 3 trial of RB-101 in lung cancer met its primary endpoint. The topline results showed no new safety signal. Trial ID: NCT01000001."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000002-26-000002",
+        "cik": "7000002",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:02.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000002/000700000226000002/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 2, Inc."
+      },
+      "ticker": "RBIO2",
+      "issuer": "Radar Bio 2, Inc.",
+      "text": "The Phase 2b final results reported that the primary endpoint was met, with no new safety signals. Trial ID: NCT01000002."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000003-26-000003",
+        "cik": "7000003",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:03.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000003/000700000326000003/form6k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 3 Ltd."
+      },
+      "ticker": "RBIO3",
+      "issuer": "Radar Bio 3 Ltd.",
+      "text": "The Phase 3 topline trial met its primary endpoint with no new safety signal. Trial ID: NCT01000003."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000004-26-000004",
+        "cik": "7000004",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:04.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000004/000700000426000004/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 4, Inc."
+      },
+      "ticker": "RBIO4",
+      "issuer": "Radar Bio 4, Inc.",
+      "text": "The Phase 3 final results reported that the primary endpoint was met, with no new safety signals. Trial ID: NCT01000004."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000005-26-000005",
+        "cik": "7000005",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:05.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000005/000700000526000005/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 5, Inc."
+      },
+      "ticker": "RBIO5",
+      "issuer": "Radar Bio 5, Inc.",
+      "text": "The Phase 2b topline trial met its primary endpoint with no new safety concern. Trial ID: NCT01000005."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000006-26-000006",
+        "cik": "7000006",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:06.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000006/000700000626000006/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 6, Inc."
+      },
+      "ticker": "RBIO6",
+      "issuer": "Radar Bio 6, Inc.",
+      "text": "The Phase 3 topline study did not meet its primary endpoint."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000007-26-000007",
+        "cik": "7000007",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:07.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000007/000700000726000007/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 7, Inc."
+      },
+      "ticker": "RBIO7",
+      "issuer": "Radar Bio 7, Inc.",
+      "text": "The Phase 3 final results met the primary endpoint, but a new safety signal was observed."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000008-26-000008",
+        "cik": "7000008",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:08.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000008/000700000826000008/form6k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 8 Ltd."
+      },
+      "ticker": "RBIO8",
+      "issuer": "Radar Bio 8 Ltd.",
+      "text": "The Phase 2b / Phase 3 topline study met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000009-26-000009",
+        "cik": "7000009",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:09.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000009/000700000926000009/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 9, Inc."
+      },
+      "ticker": "RBIO9",
+      "issuer": "Radar Bio 9, Inc.",
+      "text": "The Phase 3 topline study reported encouraging data."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000010-26-000010",
+        "cik": "7000010",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:10.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000010/000700001026000010/form8k.htm",
+        "title": "Clinical interim update",
+        "companyName": "Radar Bio 10, Inc."
+      },
+      "ticker": "RBIO10",
+      "issuer": "Radar Bio 10, Inc.",
+      "text": "The Phase 3 interim results reported that the primary endpoint was met, with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000011-26-000011",
+        "cik": "7000011",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:11.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000011/000700001126000011/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 11, Inc."
+      },
+      "ticker": "RBIO11",
+      "issuer": "Radar Bio 11, Inc.",
+      "text": "The Phase 1 topline study met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000012-26-000012",
+        "cik": "7000012",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:12.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000012/000700001226000012/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 12, Inc."
+      },
+      "ticker": "RBIO12",
+      "issuer": "Radar Bio 12, Inc.",
+      "text": "The Phase 3 final results reported mixed primary endpoint results and no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000013-26-000013",
+        "cik": "7000013",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:13.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000013/000700001326000013/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 13, Inc."
+      },
+      "ticker": "RBIO13",
+      "issuer": "Radar Bio 13, Inc.",
+      "sourceVerified": false,
+      "text": "The Phase 3 topline trial met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000014-26-000014",
+        "cik": "7000014",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:14.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000014/000700001426000014/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 14, Inc."
+      },
+      "ticker": null,
+      "issuer": "Radar Bio 14, Inc.",
+      "text": "The Phase 3 topline trial met its primary endpoint with no new safety signal. Trial ID: NCT01000014."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000015-26-000015",
+        "cik": "7000015",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:15.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000015/000700001526000015/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 15, Inc."
+      },
+      "ticker": "RBIO15",
+      "issuer": "Radar Bio 15, Inc.",
+      "text": "The Phase 2b final analysis met its primary endpoint, with safety not yet known."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000016-26-000016",
+        "cik": "7000016",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:16.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000016/000700001626000016/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 16, Inc."
+      },
+      "ticker": "RBIO16",
+      "issuer": "Radar Bio 16, Inc.",
+      "text": "The Phase 3 topline study failed to meet its primary endpoint."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000017-26-000017",
+        "cik": "7000017",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:17.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000017/000700001726000017/form6k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 17 Ltd."
+      },
+      "ticker": "RBIO17",
+      "issuer": "Radar Bio 17 Ltd.",
+      "text": "The Phase 3 final results reported that the primary endpoint was not met."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000018-26-000018",
+        "cik": "7000018",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:18.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000018/000700001826000018/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 18, Inc."
+      },
+      "ticker": "RBIO18",
+      "issuer": "Radar Bio 18, Inc.",
+      "text": "The Phase 2b final results met the primary endpoint, with serious adverse events observed."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000019-26-000019",
+        "cik": "7000019",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:19.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000019/000700001926000019/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 19, Inc."
+      },
+      "ticker": "RBIO19",
+      "issuer": "Radar Bio 19, Inc.",
+      "text": "The Phase 4 topline study met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000020-26-000020",
+        "cik": "7000020",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:20.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000020/000700002026000020/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 20, Inc."
+      },
+      "ticker": "RBIO20",
+      "issuer": "Radar Bio 20, Inc.",
+      "text": "The Phase 3 topline trial achieved its secondary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000021-26-000021",
+        "cik": "7000021",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:21.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000021/000700002126000021/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 21, Inc."
+      },
+      "ticker": "RBIO21",
+      "issuer": "Radar Bio 21, Inc.",
+      "text": "The Phase 3 topline trial reached its co-primary endpoints with no new safety finding."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000022-26-000022",
+        "cik": "7000022",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:22.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000022/000700002226000022/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 22, Inc."
+      },
+      "ticker": "RBIO22",
+      "issuer": "Radar Bio 22, Inc.",
+      "text": "The Phase 2b final results demonstrated the primary endpoint was met, and safety profile remained consistent."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000023-26-000023",
+        "cik": "7000023",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:23.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000023/000700002326000023/form6k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 23 Ltd."
+      },
+      "ticker": "RBIO23",
+      "issuer": "Radar Bio 23 Ltd.",
+      "text": "The Phase 3 topline trial reached the primary endpoint. The safety profile was favorable."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000024-26-000024",
+        "cik": "7000024",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:24.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000024/000700002426000024/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 24, Inc."
+      },
+      "ticker": "RBIO24",
+      "issuer": "Radar Bio 24, Inc.",
+      "text": "The Phase 3 final results showed the primary endpoint was achieved, with no safety issue."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000025-26-000025",
+        "cik": "7000025",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:25.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000025/000700002526000025/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 25, Inc."
+      },
+      "ticker": "RBIO25",
+      "issuer": "Radar Bio 25, Inc.",
+      "text": "The Phase 3 final readout showed the primary endpoint was met, with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000026-26-000026",
+        "cik": "7000026",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:26.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000026/000700002626000026/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 26, Inc."
+      },
+      "ticker": "RBIO26",
+      "issuer": "Radar Bio 26, Inc.",
+      "text": "The Phase 2b topline trial met one primary endpoint but failed another primary endpoint."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000027-26-000027",
+        "cik": "7000027",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:27.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000027/000700002726000027/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 27, Inc."
+      },
+      "ticker": "RBIO27",
+      "issuer": "Radar Bio 27, Inc.",
+      "text": "The Phase 3 topline trial met its primary endpoint, but safety remains unclear."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000028-26-000028",
+        "cik": "7000028",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:28.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000028/000700002826000028/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 28, Inc."
+      },
+      "ticker": "RBIO28",
+      "issuer": "Radar Bio 28, Inc.",
+      "text": "The Phase 3 final analysis met its primary endpoint, but unexpected adverse events were reported."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000029-26-000029",
+        "cik": "7000029",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:29.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000029/000700002926000029/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 29, Inc."
+      },
+      "ticker": "RBIO29",
+      "issuer": "Radar Bio 29, Inc.",
+      "text": "The Phase 2 topline study met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000030-26-000030",
+        "cik": "7000030",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:30.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000030/000700003026000030/form8k.htm",
+        "title": "Clinical readout",
+        "companyName": "Radar Bio 30, Inc."
+      },
+      "ticker": "RBIO30",
+      "issuer": "Radar Bio 30, Inc.",
+      "text": "The Phase 3 readout reported that the primary endpoint was met, with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000031-26-000031",
+        "cik": "7000031",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:31.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000031/000700003126000031/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 31, Inc."
+      },
+      "ticker": "RBIO31",
+      "issuer": "Radar Bio 31, Inc.",
+      "text": "The Phase 3 topline trial met its primary endpoint with no new safety concern. Trial ID: NCT01000031."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000032-26-000032",
+        "cik": "7000032",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:32.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000032/000700003226000032/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 32, Inc."
+      },
+      "ticker": "RBIO32",
+      "issuer": "Radar Bio 32, Inc.",
+      "text": "The Phase 2b final results reported that the primary endpoint was met. Safety profile remained consistent."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000033-26-000033",
+        "cik": "7000033",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:33.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000033/000700003326000033/form6k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 33 Ltd."
+      },
+      "ticker": "RBIO33",
+      "issuer": "Radar Bio 33 Ltd.",
+      "text": "The Phase 3 topline study missed its primary endpoint."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000034-26-000034",
+        "cik": "7000034",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:34.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000034/000700003426000034/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 34, Inc."
+      },
+      "ticker": "RBIO34",
+      "issuer": "Radar Bio 34, Inc.",
+      "text": "The Phase 3 final results showed the primary endpoint was achieved, with a significant safety concern."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000035-26-000035",
+        "cik": "7000035",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:35.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000035/000700003526000035/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 35, Inc."
+      },
+      "ticker": "RBIO35",
+      "issuer": "Radar Bio 35, Inc.",
+      "text": "The Phase 3 topline study reported patient data without primary endpoint wording."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000036-26-000036",
+        "cik": "7000036",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:36.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000036/000700003626000036/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 36, Inc."
+      },
+      "ticker": "RBIO36",
+      "issuer": "Radar Bio 36, Inc.",
+      "text": "The Phase 3 final analysis reached the primary endpoint with no new safety findings."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000037-26-000037",
+        "cik": "7000037",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:37.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000037/000700003726000037/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 37, Inc."
+      },
+      "ticker": "RBIO37",
+      "issuer": "Radar Bio 37, Inc.",
+      "text": "The Phase 2b topline trial achieved its primary endpoint without a new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000038-26-000038",
+        "cik": "7000038",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:38.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000038/000700003826000038/form8k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 38, Inc."
+      },
+      "ticker": "RBIO38",
+      "issuer": "Radar Bio 38, Inc.",
+      "text": "The Phase 2b final data met its primary endpoint with no new safety signal."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000039-26-000039",
+        "cik": "7000039",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:00:39.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000039/000700003926000039/form8k.htm",
+        "title": "Clinical topline update",
+        "companyName": "Radar Bio 39, Inc."
+      },
+      "ticker": "RBIO39",
+      "issuer": "Radar Bio 39, Inc.",
+      "text": "The Phase 3 topline trial demonstrated its primary endpoint with no new safety concern."
+    },
+    {
+      "sourceItem": {
+        "accession": "0007000040-26-000040",
+        "cik": "7000040",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:00:40.000Z",
+        "observedAt": "2026-08-20T14:05:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/7000040/000700004026000040/form6k.htm",
+        "title": "Clinical final results",
+        "companyName": "Radar Bio 40 Ltd."
+      },
+      "ticker": "RBIO40",
+      "issuer": "Radar Bio 40 Ltd.",
+      "text": "The Phase 3 final results reported the primary endpoint was met, with no new safety issue."
+    }
+  ]
+}

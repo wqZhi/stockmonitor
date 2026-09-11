@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "checkpoint": "smoke-fixture-v1",
+  "items": [
+    {
+      "sourceItem": {
+        "accession": "0001234567-26-000101",
+        "cik": "1234567",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:58:10.000Z",
+        "observedAt": "2026-08-20T15:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000101/clinical.htm",
+        "title": "Clinical topline update",
+        "companyName": "ABCD Therapeutics, Inc."
+      },
+      "ticker": "ABCD",
+      "issuer": "ABCD Therapeutics, Inc.",
+      "text": "The Phase 3 topline trial met its primary endpoint with no new safety signal. Trial ID: NCT01234567."
+    },
+    {
+      "sourceItem": {
+        "accession": "0001234567-26-000102",
+        "cik": "1234567",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:57:10.000Z",
+        "observedAt": "2026-08-20T15:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000102/clinical.htm",
+        "title": "Clinical topline update",
+        "companyName": "ABCD Therapeutics, Inc."
+      },
+      "ticker": "ABCD",
+      "issuer": "ABCD Therapeutics, Inc.",
+      "text": "The Phase 2b topline study did not meet its primary endpoint."
+    },
+    {
+      "sourceItem": {
+        "accession": "0001234567-26-000103",
+        "cik": "1234567",
+        "form": "6-K",
+        "acceptedAt": "2026-08-20T14:56:10.000Z",
+        "observedAt": "2026-08-20T15:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000103/clinical.htm",
+        "title": "Clinical topline update",
+        "companyName": "ABCD Therapeutics, Inc."
+      },
+      "ticker": "ABCD",
+      "issuer": "ABCD Therapeutics, Inc.",
+      "text": "The Phase 2/3 topline study reported encouraging data."
+    },
+    {
+      "sourceItem": {
+        "accession": "0001234567-26-000104",
+        "cik": "1234567",
+        "form": "8-K",
+        "acceptedAt": "2026-08-20T14:55:10.000Z",
+        "observedAt": "2026-08-20T15:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1234567/000123456726000104/clinical.htm",
+        "title": "Clinical topline update",
+        "companyName": "ABCD Therapeutics, Inc."
+      },
+      "ticker": "ABCD",
+      "issuer": "ABCD Therapeutics, Inc.",
+      "sourceVerified": false,
+      "text": "The Phase 3 final results met the primary endpoint with no new safety concerns."
+    }
+  ]
+}

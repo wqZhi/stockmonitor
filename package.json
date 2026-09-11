@@ -1,0 +1,36 @@
+{
+  "name": "market-signal-radar",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx scripts/dev.ts",
+    "dev:web": "vite",
+    "build": "tsc -b && vite build",
+    "test": "node --import tsx --test src/*.test.ts src/**/*.test.ts server/*.test.ts server/**/*.test.ts",
+    "report:shadow": "node --import tsx scripts/shadow-canary-report.ts",
+    "shadow:worker": "node --import tsx scripts/shadow-worker.ts",
+    "health:shadow": "node --import tsx scripts/shadow-health.ts",
+    "research:stocks": "node --import tsx scripts/single-stock-research.ts",
+    "opportunity:replay": "node --import tsx scripts/opportunity-replay.ts",
+    "opportunity:worker": "node --import tsx scripts/opportunity-worker.ts",
+    "opportunity:market": "node --import tsx scripts/opportunity-market.ts",
+    "opportunity:trend": "node --import tsx scripts/opportunity-trend.ts",
+    "opportunity:trend-soak": "node --import tsx scripts/opportunity-trend-soak.ts",
+    "opportunity:trend-report": "node --import tsx scripts/opportunity-trend-report.ts",
+    "opportunity:soak": "node --import tsx scripts/opportunity-soak.ts"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@types/node": "latest",
+    "typescript": "latest",
+    "tsx": "latest"
+  }
+}

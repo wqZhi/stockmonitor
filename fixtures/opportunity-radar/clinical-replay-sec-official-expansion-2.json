@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "checkpoint": "sec-official-excerpt-expansion-2-v1",
+  "corpusKind": "SEC_OFFICIAL_EXCERPT",
+  "sourcePolicy": "Official SEC Archives URLs with bounded excerpts for rule calibration; event dates are normalized to day precision.",
+  "items": [
+    {
+      "sourceItem": {
+        "accession": "0001213900-24-045573",
+        "cik": "1506251",
+        "form": "8-K",
+        "acceptedAt": "2024-05-21T00:00:00.000Z",
+        "observedAt": "2024-05-21T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1506251/000121390024045573/ea020662001ex99-1_citius.htm",
+        "title": "Citius Mino-Lok Phase 3 topline results",
+        "companyName": "Citius Pharmaceuticals, Inc."
+      },
+      "ticker": "CTXR",
+      "issuer": "Citius Pharmaceuticals, Inc.",
+      "sampleId": "sec-ctxr-minolok-2024-pos",
+      "text": "Citius announced positive topline results of its pivotal Phase 3 clinical trial of Mino-Lok. The study met its primary endpoint with a statistically significant improvement. The data demonstrate that Mino-Lok is well-tolerated.",
+      "evidenceExcerpt": "The study met its primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-20-065639",
+        "cik": "1697862",
+        "form": "8-K",
+        "acceptedAt": "2020-05-26T00:00:00.000Z",
+        "observedAt": "2020-05-26T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1697862/000110465920065639/tm2020904d1_ex99-1.htm",
+        "title": "argenx ADAPT Phase 3 topline results",
+        "companyName": "argenx SE"
+      },
+      "ticker": "ARGX",
+      "issuer": "argenx SE",
+      "sampleId": "sec-argx-adapt-2020-pos",
+      "text": "argenx announced positive topline data from the pivotal Phase 3 ADAPT trial. ADAPT met its primary endpoint. Efgartigimod was well-tolerated with a safety profile comparable to placebo.",
+      "evidenceExcerpt": "ADAPT met its primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-21-071574",
+        "cik": "1682639",
+        "form": "8-K",
+        "acceptedAt": "2021-05-25T00:00:00.000Z",
+        "observedAt": "2021-05-25T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1682639/000110465921071574/tm2117268d1_ex99-1.htm",
+        "title": "Eyenovia VISION-1 Phase 3 topline results",
+        "companyName": "Eyenovia, Inc."
+      },
+      "ticker": "EYEN",
+      "issuer": "Eyenovia, Inc.",
+      "sampleId": "sec-eyen-vision1-2021-pos",
+      "text": "Eyenovia announced positive topline data from its Phase 3 VISION-1 study. VISION-1 met its primary endpoint. MicroLine was very well tolerated, and adverse events were all mild in nature.",
+      "evidenceExcerpt": "VISION-1 met its primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001654954-26-006554",
+        "cik": "901832",
+        "form": "6-K",
+        "acceptedAt": "2026-07-09T00:00:00.000Z",
+        "observedAt": "2026-07-09T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/901832/000165495426006554/a6054l.htm",
+        "title": "AstraZeneca CARDIO-TTRansform Phase III update",
+        "companyName": "AstraZeneca PLC"
+      },
+      "ticker": "AZN",
+      "issuer": "AstraZeneca PLC",
+      "sampleId": "sec-azn-cardio-ttransform-2026-neg",
+      "text": "AstraZeneca reported topline results from the Phase III CARDIO-TTRansform trial. The trial did not meet the primary efficacy endpoint. Wainua was generally well tolerated, with a safety profile consistent with previous results.",
+      "evidenceExcerpt": "The trial did not meet the primary efficacy endpoint",
+      "expected": {"qualified": false, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "NOT_MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    }
+  ]
+}

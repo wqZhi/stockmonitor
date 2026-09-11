@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "checkpoint": "sec-official-excerpt-expansion-v1",
+  "corpusKind": "SEC_OFFICIAL_EXCERPT",
+  "sourcePolicy": "Official SEC Archives URLs with bounded excerpts for rule calibration; event dates are normalized to day precision.",
+  "items": [
+    {
+      "sourceItem": {
+        "accession": "0001437749-26-018586",
+        "cik": "1001316",
+        "form": "8-K",
+        "acceptedAt": "2026-05-27T00:00:00.000Z",
+        "observedAt": "2026-05-27T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1001316/000143774926018586/ex_968837.htm",
+        "title": "TG Therapeutics BRIUMVI Phase 3 topline results",
+        "companyName": "TG Therapeutics, Inc."
+      },
+      "ticker": "TGTX",
+      "issuer": "TG Therapeutics, Inc.",
+      "sampleId": "sec-tgtx-enhance-2026-pos",
+      "text": "TG Therapeutics announced positive topline results from its Phase 3 ENHANCE trial. The Phase 3 trial met its primary endpoint. The safety profile was consistent with the established BRIUMVI safety profile.",
+      "evidenceExcerpt": "Phase 3 trial met its primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-130433",
+        "cik": "1590750",
+        "form": "8-K",
+        "acceptedAt": "2026-03-30T00:00:00.000Z",
+        "observedAt": "2026-03-30T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1590750/000119312526130433/d27955dex991.htm",
+        "title": "Viridian REVEAL-1 topline results",
+        "companyName": "Viridian Therapeutics, Inc."
+      },
+      "ticker": "VRDN",
+      "issuer": "Viridian Therapeutics, Inc.",
+      "sampleId": "sec-vrdn-reveal1-2026-pos",
+      "text": "Viridian announced positive topline data from the REVEAL-1 Phase 3 clinical trial. REVEAL-1 met the primary endpoint. The treatment was generally well tolerated.",
+      "evidenceExcerpt": "REVEAL-1 met the primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001213900-25-056909",
+        "cik": "906709",
+        "form": "8-K",
+        "acceptedAt": "2025-06-24T00:00:00.000Z",
+        "observedAt": "2025-06-24T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/906709/000121390025056909/ea024667201ex99-1_nektar.htm",
+        "title": "Nektar Rezolve AD topline results",
+        "companyName": "Nektar Therapeutics"
+      },
+      "ticker": "NKTR",
+      "issuer": "Nektar Therapeutics",
+      "sampleId": "sec-nktr-rezolve-ad-2025-pos",
+      "text": "Nektar announced positive topline results from its Phase 2b REZOLVE-AD study. The Phase 2b study met its primary endpoint. The safety profile was consistent with previously reported results.",
+      "evidenceExcerpt": "Phase 2b study met its primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_2B", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0000950170-25-010199",
+        "cik": "1789972",
+        "form": "8-K",
+        "acceptedAt": "2025-01-28T00:00:00.000Z",
+        "observedAt": "2025-01-28T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1789972/000095017025010199/cgem-ex99_1.htm",
+        "title": "Cullinan Phase 2b topline results",
+        "companyName": "Cullinan Therapeutics, Inc."
+      },
+      "ticker": "CGEM",
+      "issuer": "Cullinan Therapeutics, Inc.",
+      "sampleId": "sec-cgem-rezilient1-2025-pos",
+      "text": "Cullinan announced positive topline results from its Phase 2b clinical trial. The trial met its primary endpoint of overall response rate. Safety was generally consistent with prior studies.",
+      "evidenceExcerpt": "met its primary endpoint of overall response rate",
+      "expected": {"qualified": true, "phase": "PHASE_2B", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-204944",
+        "cik": "1676725",
+        "form": "8-K",
+        "acceptedAt": "2026-04-13T00:00:00.000Z",
+        "observedAt": "2026-04-13T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1676725/000119312526204944/idya-ex99_1.htm",
+        "title": "IDEAYA registrational Phase 2/3 topline results",
+        "companyName": "IDEAYA Biosciences, Inc."
+      },
+      "ticker": "IDYA",
+      "issuer": "IDEAYA Biosciences, Inc.",
+      "sampleId": "sec-idya-optimum02-2026-phase-scope-pos",
+      "text": "IDEAYA announced topline results from its Phase 2/3 registrational trial. The trial met its primary endpoint, and the treatment was generally well-tolerated.",
+      "evidenceExcerpt": "Phase 2/3 registrational trial",
+      "expected": {"qualified": false, "phase": "UNCLEAR", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-26-286918",
+        "cik": "2044725",
+        "form": "8-K",
+        "acceptedAt": "2026-06-29T00:00:00.000Z",
+        "observedAt": "2026-06-29T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/2044725/000119312526286918/evmn-ex99_1.htm",
+        "title": "Evolus EVO756 CSU Phase 2b topline results",
+        "companyName": "Evolus, Inc."
+      },
+      "ticker": "EVMN",
+      "issuer": "Evolus, Inc.",
+      "sampleId": "sec-evmn-evo756-csu-2026-neg",
+      "text": "Evolus announced topline results from its Phase 2b study. The Phase 2b study did not meet the primary endpoint. The evaluated doses were safe and well tolerated.",
+      "evidenceExcerpt": "Phase 2b study did not meet the primary endpoint",
+      "expected": {"qualified": false, "phase": "PHASE_2B", "resultType": "TOPLINE", "primaryEndpoint": "NOT_MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001193125-16-591237",
+        "cik": "1435049",
+        "form": "8-K",
+        "acceptedAt": "2016-05-16T00:00:00.000Z",
+        "observedAt": "2016-05-16T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1435049/000119312516591237/d190273dex991.htm",
+        "title": "ADRO ECLIPSE Phase 2b topline results",
+        "companyName": "Aduro Biotech, Inc."
+      },
+      "ticker": "ADRO",
+      "issuer": "Aduro Biotech, Inc.",
+      "sampleId": "sec-adro-eclipse-2016-neg-safety-unknown",
+      "text": "Aduro announced topline results from the Phase 2b ECLIPSE trial. The Phase 2b ECLIPSE trial did not meet the primary endpoint.",
+      "evidenceExcerpt": "Phase 2b ECLIPSE trial did not meet the primary endpoint",
+      "expected": {"qualified": false, "phase": "PHASE_2B", "resultType": "TOPLINE", "primaryEndpoint": "NOT_MET", "safety": "UNCLEAR"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0000950170-23-050234",
+        "cik": "1191070",
+        "form": "8-K",
+        "acceptedAt": "2023-09-28T00:00:00.000Z",
+        "observedAt": "2023-09-28T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1191070/000095017023050234/bnox-ex99_1.htm",
+        "title": "Bionomics ATTUNE Phase 2b topline results",
+        "companyName": "Bionomics Limited"
+      },
+      "ticker": "BNOX",
+      "issuer": "Bionomics Limited",
+      "sampleId": "sec-bnox-attune-2023-pos-safety-unknown",
+      "text": "Bionomics announced positive topline results from the Phase 2b ATTUNE study. The trial met its primary endpoint.",
+      "evidenceExcerpt": "trial met its primary endpoint",
+      "expected": {"qualified": false, "phase": "PHASE_2B", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "UNCLEAR"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001104659-25-019516",
+        "cik": "1377121",
+        "form": "8-K",
+        "acceptedAt": "2025-03-03T00:00:00.000Z",
+        "observedAt": "2025-03-03T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1377121/000110465925019516/tm258056d1_ex99-1.htm",
+        "title": "Protagonist VERIFY Phase 3 topline results",
+        "companyName": "Protagonist Therapeutics, Inc."
+      },
+      "ticker": "PTGX",
+      "issuer": "Protagonist Therapeutics, Inc.",
+      "sampleId": "sec-ptgx-verify-2025-pos",
+      "text": "Protagonist announced positive topline data from its Phase 3 VERIFY trial. The trial met its primary endpoint. No new safety findings were observed.",
+      "evidenceExcerpt": "No new safety findings were observed",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0001140361-26-004995",
+        "cik": "1743881",
+        "form": "8-K",
+        "acceptedAt": "2026-02-12T00:00:00.000Z",
+        "observedAt": "2026-02-12T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1743881/000114036126004995/ef20065539_ex99_1.htm",
+        "title": "BridgeBio PROPEL 3 topline results",
+        "companyName": "BridgeBio Pharma, Inc."
+      },
+      "ticker": "BBIO",
+      "issuer": "BridgeBio Pharma, Inc.",
+      "sampleId": "sec-bbio-propel3-2026-pos",
+      "text": "BridgeBio announced positive topline results from the Phase 3 PROPEL 3 study. PROPEL 3 successfully met the primary endpoint. The treatment was well tolerated, with no serious adverse events related to study drug.",
+      "evidenceExcerpt": "PROPEL 3 successfully met the primary endpoint",
+      "expected": {"qualified": true, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "NO_EXPLICIT_NEW_SIGNAL"}
+    },
+    {
+      "sourceItem": {
+        "accession": "0000950103-26-008465",
+        "cik": "1771910",
+        "form": "8-K",
+        "acceptedAt": "2026-06-03T00:00:00.000Z",
+        "observedAt": "2026-06-03T12:00:00.000Z",
+        "documentUrl": "https://www.sec.gov/Archives/edgar/data/1771910/000095010326008465/dp247928_9901.htm",
+        "title": "ADC Therapeutics LOTIS-5 topline results",
+        "companyName": "ADC Therapeutics SA"
+      },
+      "ticker": "ADCT",
+      "issuer": "ADC Therapeutics SA",
+      "sampleId": "sec-adct-lotis5-2026-mixed-safety",
+      "text": "ADC Therapeutics announced topline results from the Phase 3 LOTIS-5 study. The study achieved statistical significance on its primary endpoint, but serious adverse events and Grade 5 events were higher in the test arm.",
+      "evidenceExcerpt": "serious adverse events and Grade 5 events were higher",
+      "expected": {"qualified": false, "phase": "PHASE_3", "resultType": "TOPLINE", "primaryEndpoint": "MET", "safety": "EXPLICIT_CONCERN"}
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "ruleVersion": "v0.3-mvp~confirmation-baseline",
+  "stage": {
+    "watchSectors": 2,
+    "setupSectors": 3
+  },
+  "price": {
+    "extremeRsi": 22,
+    "extremeReturn5": -8,
+    "watchRsi": 30,
+    "watchDrawdown25": -10,
+    "overheatRsi": 78,
+    "overheatReturn5": 8
+  },
+  "volatility": {
+    "extreme": 30,
+    "watch": 24
+  },
+  "breadth": {
+    "buyThreshold": -1,
+    "sellThreshold": 1
+  },
+  "rotation": {
+    "buyThreshold": 0.6,
+    "sellThreshold": -1
+  },
+  "crossAsset": {
+    "buyThreshold": 0.3,
+    "sellThreshold": -0.5
+  },
+  "confirmation": {
+    "requiredCount": 2
+  },
+  "invalidation": {
+    "opposingSectorCount": 3
+  },
+  "freshness": {
+    "maxDelayMinutes": 15,
+    "enforceGating": true
+  },
+  "cooldownMinutes": 30
+}

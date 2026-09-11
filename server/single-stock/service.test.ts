@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import type { MarketBar, ProviderResult } from '../providers/types.ts'
+import { isNyseTradingDay } from '../market/nyse-calendar.ts'
+import { SingleStockAnalysisService, SingleStockAnalysisError } from './service.ts'
+
+const item = Object.freeze({
+  symbol: 'AAPL', displayName: 'Apple Inc.', assetType: 'SINGLE_STOCK' as const, isCoreAsset: false, isPinned: false, sortOrder: 3,
+  assessment: { capabilityCoverage: 'PARTIAL' as const, ruleValidationStatus: 'UNVALIDATED' as const, reasons: [], assessedAt: '2026-08-15T00:00:00Z' },
+})
+const profile = Object.freeze({
+  symbol: 'AAPL', primaryExchange: 'XNAS', sicCode: '3571', sicDescription: 'Electronic Computers',
+  source: 'massive' as const, verifiedAt: '2026-08-15T00:00:00Z', templateVersion: 'single-stock-partial-v1' as const,
+})
+
+function bars(base: number): readonly MarketBar[] {
+  const dates: string[] = []
+  const cursor = new Date('2026-06-22T12:00:00.000Z')
+  while (dates.length < 22) {
+    const date = cursor.toISOString().slice(0, 10)
+    if (isNyseTradingDay(date)) dates.push(date)
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  }
+  return dates.map((date, index) => ({
+    timestamp: `${date}T12:00:00.000Z`, open: base + index,
+    high: base + index + 1, low: base + index - 1, close: base + index, volume: 1_000 + index,
+  }))
+}
+
+test('loads only a watchlisted SINGLE_STOCK and exposes observation-only DTO', async () => {
+  let requestedSymbols: readonly string[] = []
+  const service = new SingleStockAnalysisService(
+    { findItem: () => item } as never,
+    { find: () => profile } as never,
+    async (symbols): Promise<ProviderResult<Record<string, readonly MarketBar[]>>> => {
+      requestedSymbols = symbols
+      return { data: { AAPL: bars(100), SPY: bars(200) }, status: { id: 'alpaca', label: 'internal provider label', ok: true, cadence: 'daily', message: 'ok' } }
+    },
+    () => new Date('2026-07-23T21:00:00Z'),
+  )
+  const result = await service.get('AAPL')
+  assert.deepEqual(requestedSymbols, ['AAPL', 'SPY'])
+  assert.equal(result.capabilityCoverage, 'PARTIAL')
+  assert.equal(result.ruleValidationStatus, 'UNVALIDATED')
+  assert.equal(result.provider.label, 'Alpaca 完整 SIP')
+  assert.equal(result.provider.cadence, 'daily')
+  assert.deepEqual(result.missingCapabilities, ['SECTOR_BENCHMARK', 'FUNDAMENTALS_AND_VALUATION', 'EARNINGS_EXPECTATIONS', 'COMPANY_NEWS_AND_EVENTS'])
+  assert.ok(!/(direction|stage|votes|buy|sell|action|amount)/i.test(JSON.stringify(result)))
+})
+
+test('fails closed for missing/non-stock watchlist items before calling Alpaca', async () => {
+  for (const found of [undefined, { ...item, assetType: 'INDEX_THEME_ETF' as const }]) {
+    let calls = 0
+    const service = new SingleStockAnalysisService(
+      { findItem: () => found } as never, { find: () => profile } as never,
+      async () => { calls += 1; throw new Error('should not run') },
+    )
+    await assert.rejects(() => service.get('AAPL'), (error) => error instanceof SingleStockAnalysisError && ['NOT_FOUND', 'UNSUPPORTED_ASSET'].includes(error.code))
+    assert.equal(calls, 0)
+  }
+})
+
+test('rejects invalid symbols and missing verified profiles before calling Alpaca', async () => {
+  const invalidSymbolService = new SingleStockAnalysisService(
+    { findItem: () => { throw new Error('should not run') } } as never,
+    { find: () => profile } as never,
+    async () => { throw new Error('should not run') },
+  )
+  await assert.rejects(() => invalidSymbolService.get('bad symbol'), (error) => error instanceof SingleStockAnalysisError && error.code === 'INVALID_SYMBOL')
+
+  let calls = 0
+  const missingProfileService = new SingleStockAnalysisService(
+    { findItem: () => item } as never,
+    { find: () => undefined } as never,
+    async () => { calls += 1; throw new Error('should not run') },
+  )
+  await assert.rejects(() => missingProfileService.get('AAPL'), (error) => error instanceof SingleStockAnalysisError && error.code === 'NOT_FOUND')
+  assert.equal(calls, 0)
+})
+
+test('provider failure is explicit and sanitized', async () => {
+  const service = new SingleStockAnalysisService(
+    { findItem: () => item } as never, { find: () => profile } as never,
+    async () => ({ status: { id: 'alpaca', label: 'Alpaca SIP', ok: false, cadence: 'daily', message: '/private/api-key failed' } }),
+  )
+  await assert.rejects(() => service.get('AAPL'), (error) => error instanceof SingleStockAnalysisError
+    && error.code === 'PROVIDER_UNAVAILABLE' && !error.message.includes('/private'))
+})
+
+test('provider exceptions and unusable bar payloads are sanitized as unavailable', async () => {
+  const throwingProvider = new SingleStockAnalysisService(
+    { findItem: () => item } as never, { find: () => profile } as never,
+    async () => { throw new Error('/private/api-key failed') },
+  )
+  await assert.rejects(() => throwingProvider.get('AAPL'), (error) => error instanceof SingleStockAnalysisError
+    && error.code === 'PROVIDER_UNAVAILABLE' && !error.message.includes('/private'))
+
+  const badPayloadProvider = new SingleStockAnalysisService(
+    { findItem: () => item } as never, { find: () => profile } as never,
+    async () => ({ data: { AAPL: [], SPY: [] }, status: { id: 'alpaca', label: 'Alpaca SIP', ok: true, cadence: 'daily', message: 'ok' } }),
+  )
+  await assert.rejects(() => badPayloadProvider.get('AAPL'), (error) => error instanceof SingleStockAnalysisError
+    && error.code === 'PROVIDER_UNAVAILABLE' && !error.message.includes('/private'))
+})
