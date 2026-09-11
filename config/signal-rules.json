@@ -1,5 +1,5 @@
 {
-  "ruleVersion": "v0.3-mvp~confirmation-baseline",
+  "ruleVersion": "v0.4-mvp~breadth-sign-volatility-nonvoting",
   "stage": {
     "watchSectors": 2,
     "setupSectors": 3
@@ -17,8 +17,8 @@
     "watch": 24
   },
   "breadth": {
-    "buyThreshold": -1,
-    "sellThreshold": 1
+    "buyThreshold": 1,
+    "sellThreshold": -1
   },
   "rotation": {
     "buyThreshold": 0.6,

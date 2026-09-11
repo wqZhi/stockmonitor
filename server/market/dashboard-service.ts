@@ -784,8 +784,8 @@ export function buildVotes(
 
   return [
     priceVote(metric, rules.price),
-    thresholdVote('volatility', volatility.activeValue, rules.volatility.extreme, rules.volatility.watch, '波动率压力'),
-    signedVote('breadth', breadth, rules.breadth.buyThreshold, rules.breadth.sellThreshold, '宽度代理 5 日相对表现', true),
+    volatilityVote(volatility.activeValue, rules.volatility.extreme, rules.volatility.watch, '波动率压力'),
+    signedVote('breadth', breadth, rules.breadth.buyThreshold, rules.breadth.sellThreshold, '宽度代理 5 日相对表现'),
     signedVote('rotation', rotation, rules.rotation.buyThreshold, rules.rotation.sellThreshold, '风险行业相对强弱'),
     signedVote('crossAsset', shared.hygLqd, rules.crossAsset.buyThreshold, rules.crossAsset.sellThreshold, '信用代理 HYG/LQD'),
     sentimentVote(now),
@@ -848,10 +848,22 @@ function priceVote(metric: AssetMetrics, priceRules: RuleConfig['price']): Secto
   }
 }
 
-function thresholdVote(sector: SectorId, value: number | undefined, extreme: number, watch: number, label: string): SectorVote {
+/**
+ * Direction is always NEUTRAL from v0.4. Volatility measures how wide the range of
+ * outcomes is, not which way it points — a VIX spike and an oversold RSI are two
+ * readings of the same selloff, so letting both cast a buy vote counted one piece of
+ * evidence twice and made a crash look like three-sector conviction. This is the same
+ * rule already applied to `sentiment`, now applied consistently.
+ *
+ * The reading is still carried in `value` and `strength`: it drives the displayed
+ * evidence and the VOLATILITY_RELIEF confirmation check, which compares the current
+ * level with the one captured at Setup. Only the direction vote is withdrawn.
+ */
+function volatilityVote(value: number | undefined, extreme: number, watch: number, label: string): SectorVote {
+  const sector: SectorId = 'volatility'
   if (value === undefined) return { sector, direction: 'NEUTRAL', strength: 'NORMAL', label: `${label}不可用` }
-  if (value >= extreme) return { sector, direction: 'BUY', strength: 'EXTREME', label: `${label} ${round(value, 1)}`, value }
-  if (value >= watch) return { sector, direction: 'BUY', strength: 'WATCH', label: `${label}偏高`, value }
+  if (value >= extreme) return { sector, direction: 'NEUTRAL', strength: 'EXTREME', label: `${label} ${round(value, 1)}`, value }
+  if (value >= watch) return { sector, direction: 'NEUTRAL', strength: 'WATCH', label: `${label}偏高`, value }
   return { sector, direction: 'NEUTRAL', strength: 'NORMAL', label: `${label}正常`, value }
 }
 
@@ -966,8 +978,8 @@ export function buildQuickView(
     caution: [...opposing, '当前规则尚未完成历史样本外验证', '延迟行情不适合盘中精确择时'],
     metrics: [
       { sector: 'price', value: `RSI(6) ${formatOptional(metric.rsi6)}`, threshold: `极端：≤ ${rules.price.extremeRsi}` },
-      { sector: 'volatility', value: `${volatilityName} ${formatOptional(volatility.activeValue)}${volatilityName.includes('代理') ? '%' : ''}`, threshold: `观察：≥ ${rules.volatility.watch}` },
-      { sector: 'breadth', value: `IWM/SPY ${formatPercentOptional(shared.iwmSpy)}`, threshold: `极弱：≤ ${rules.breadth.buyThreshold}%` },
+      { sector: 'volatility', value: `${volatilityName} ${formatOptional(volatility.activeValue)}${volatilityName.includes('代理') ? '%' : ''}`, threshold: `不参与方向投票；观察：≥ ${rules.volatility.watch}` },
+      { sector: 'breadth', value: `IWM/SPY ${formatPercentOptional(shared.iwmSpy)}`, threshold: `走强：≥ ${rules.breadth.buyThreshold}% · 恶化：≤ ${rules.breadth.sellThreshold}%` },
       { sector: 'rotation', value: `${asset.id === 'SMH' ? 'SMH/QQQ' : 'XLY/XLP'} ${formatPercentOptional(asset.id === 'SMH' ? shared.smhQqq : shared.xlyXlp)}`, threshold: '等待风险偏好转强' },
       { sector: 'crossAsset', value: `HYG/LQD ${formatPercentOptional(shared.hygLqd)}`, threshold: `信用压力：≤ ${rules.crossAsset.sellThreshold}%` },
       { sector: 'sentiment', value: findVote(asset.votes, 'sentiment').label, threshold: '不参与方向投票，仅提示事件窗口' },
