@@ -281,7 +281,7 @@ function ContributionComparisonSummary({ comparison }: { comparison: Contributio
         {comparison.cohortStartedAt
           ? `规则 ${comparison.ruleVersion} 于 ${formatNewYorkDate(comparison.cohortStartedAt) ?? '—'} 启用，样本池按规则版本隔离，从那天重新计数；此前版本的样本仍保留，但不计入这一格。`
           : '样本池尚未建立：当前规则版本还没有产生可计的信号。'}
-        {conclusionHorizon(comparison) && ` 月度基准批次每月最多 +1，满 ${comparison.requiredContributions} 次最早要到 ${conclusionHorizon(comparison)}。`}
+        {conclusionHorizon(comparison) && ` 月度基准批次每月最多 +1，满 ${comparison.requiredContributions} 次最早要到 ${conclusionHorizon(comparison)}——前提是这段时间内规则版本不再变动，否则计数从新版本重新开始。`}
       </p>
       {comparison.conclusionAllowed ? (
         <div className="comparison-results">
@@ -290,7 +290,7 @@ function ContributionComparisonSummary({ comparison }: { comparison: Contributio
           <div><span>初步差异</span><strong>{formatSignedPoints(comparison.differencePctPoints)}</strong></div>
         </div>
       ) : (
-        <p>继续前向采集；成熟样本和月度基准批次均达到 {comparison.requiredSamples} 个前不展示收益优劣结论。</p>
+        <p>继续前向采集；成熟样本满 {comparison.requiredSamples} 个、月度基准批次满 {comparison.requiredContributions} 次之前，不展示收益优劣结论。</p>
       )}
       {nextCohortMonth && (
         <p className="comparison-next-batch">{`首个完整月度基准批次从 ${nextCohortMonth}开始。`}</p>

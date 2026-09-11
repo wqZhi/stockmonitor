@@ -10,7 +10,16 @@ import { firstRegularOpenAfter } from './execution-time.ts'
 
 const CONTRIBUTION_AMOUNT = 100
 const SLIPPAGE_BPS = SIGNAL_EXECUTION_SLIPPAGE_BPS
+/** How many matured signals it takes before the radar side is statistically worth reading. */
 const REQUIRED_SAMPLES = 20
+/**
+ * How many monthly contributions the passive side needs. Deliberately NOT REQUIRED_SAMPLES:
+ * that is a sample count, and feeding it here silently meant "20 calendar months". Under a
+ * cohort that restarts on every ruleVersion bump — and versions have been turning over every
+ * few weeks — a two-year gate can never be reached. Twelve is one full year of entry points,
+ * which is at least attainable if the rules hold still.
+ */
+const REQUIRED_CONTRIBUTIONS = 12
 
 export type ComparisonStatus = 'UNAVAILABLE' | 'RESEARCHING' | 'PRELIMINARY' | 'CALIBRATING' | 'MATURE'
 
@@ -34,7 +43,7 @@ export interface ComparisonPortfolio {
 
 export interface ContributionComparison {
   readonly status: ComparisonStatus
-  readonly methodVersion: 'monthly-extra-v2' | 'monthly-extra-v3'
+  readonly methodVersion: 'monthly-extra-v2' | 'monthly-extra-v3' | 'monthly-extra-v4'
   readonly ruleVersion: string
   readonly asOf: string
   readonly cohortStartedAt?: string
@@ -95,12 +104,12 @@ export function buildContributionComparison(input: ComparisonInput): Contributio
     && Number.isFinite(new Date(cohortStartedAt).getTime())
     && new Date(cohortStartedAt).getTime() <= input.asOf.getTime()
   const base = {
-    methodVersion: 'monthly-extra-v3' as const,
+    methodVersion: 'monthly-extra-v4' as const,
     ruleVersion: input.ruleVersion,
     asOf: input.asOf.toISOString(),
     ...(validCohortStart ? { cohortStartedAt } : {}),
     requiredSamples: REQUIRED_SAMPLES,
-    requiredContributions: REQUIRED_SAMPLES,
+    requiredContributions: REQUIRED_CONTRIBUTIONS,
     contributionAmount: CONTRIBUTION_AMOUNT,
     slippageBps: SLIPPAGE_BPS,
   }
@@ -136,7 +145,7 @@ export function buildContributionComparison(input: ComparisonInput): Contributio
   const radar = radarSimulation.portfolio
   const executedCount = radarSimulation.entries.length
   const maturedSampleCount = confirmed.filter(isMaturedSignal).length
-  const conclusionAllowed = maturedSampleCount >= REQUIRED_SAMPLES && contributionBars.length >= REQUIRED_SAMPLES
+  const conclusionAllowed = maturedSampleCount >= REQUIRED_SAMPLES && contributionBars.length >= REQUIRED_CONTRIBUTIONS
   const status = comparisonStatus(maturedSampleCount, bars.length)
   const radarReturn = returnPct(radar.totalValue, radar.contributed)
   const dcaReturn = returnPct(dca.totalValue, dca.contributed)

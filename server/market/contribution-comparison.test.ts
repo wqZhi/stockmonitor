@@ -87,7 +87,7 @@ test('uses logged decision time and the next trading-day open, never the recorde
   assert.equal(comparison.entries[0].executedAt, '2026-08-04T13:30:00.000Z')
   assert.equal(comparison.entries[0].rawOpen, 106)
   assert.equal(comparison.entries[0].executionPrice, 106.053)
-  assert.equal(comparison.methodVersion, 'monthly-extra-v3')
+  assert.equal(comparison.methodVersion, 'monthly-extra-v4')
   assert.equal(comparison.conclusionAllowed, false)
   assert.equal(comparison.radar.returnPct, undefined)
 })
@@ -251,4 +251,20 @@ test('fails closed when a trading-day bar is missing instead of moving the DCA d
   assert.equal(comparison.status, 'UNAVAILABLE')
   assert.equal(comparison.contributions, 0)
   assert.equal(comparison.conclusionAllowed, false)
+})
+
+test('the sample gate and the monthly-contribution gate are separate numbers', () => {
+  const comparison = buildContributionComparison({
+    asset: 'SPY',
+    ruleVersion: 'v0.2-mvp',
+    signals: [],
+    dailyBars: tradingBars('2026-07-30', '2026-09-02'),
+    asOf: new Date('2026-09-02T20:00:00.000Z'),
+  })
+
+  // Reusing REQUIRED_SAMPLES for both meant lowering one silently lowered the other, and
+  // it made the passive side need as many calendar months as the radar side needs signals.
+  assert.equal(comparison.requiredSamples, 20)
+  assert.equal(comparison.requiredContributions, 12)
+  assert.notEqual(comparison.requiredSamples, comparison.requiredContributions)
 })

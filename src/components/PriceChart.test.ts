@@ -356,7 +356,7 @@ const researchComparison: ContributionComparison = {
   maturedSampleCount: 1,
   pendingCount: 1,
   requiredSamples: 20,
-  requiredContributions: 20,
+  requiredContributions: 12,
   contributions: 0,
   contributionAmount: 100,
   slippageBps: 5,
@@ -380,11 +380,11 @@ test('shows an honest in-chart research state without performance claims below 2
   assert.match(html, /确认事件<\/span><strong>2/)
   assert.match(html, /实际执行<\/span><strong>1/)
   assert.match(html, /成熟样本<\/span><strong>1 \/ 20/)
-  assert.match(html, /月度基准批次[^0]*0 \/ 20/)
+  assert.match(html, /月度基准批次[^0]*0 \/ 12/)
   assert.match(html, /当前规则 v0\.2-mvp · 样本自 2026-07-15 起累计/)
   assert.match(html, /首个完整月度基准批次从 2026年8月开始/)
   assert.match(html, /前向记录，非历史回填/)
-  assert.match(html, /成熟样本和月度基准批次均达到 20 个前/)
+  assert.match(html, /成熟样本满 20 个、月度基准批次满 12 次之前/)
   assert.doesNotMatch(html, /初步差异|雷达等待确认<\/span><strong>/)
 })
 
@@ -619,13 +619,17 @@ test('the validation panel says why its counters are zero and when they could fi
     range: '1M',
     onRangeChange: () => undefined,
     points: dailyPoints,
-    comparison: { ...researchComparison, cohortStartedAt: '2026-09-10T20:00:00.000Z', requiredContributions: 20 },
+    comparison: { ...researchComparison, cohortStartedAt: '2026-09-10T20:00:00.000Z' },
   }))
 
   // The counter restarted because the rules changed, which the page never used to say.
   assert.match(html, /样本池按规则版本隔离，从那天重新计数/)
-  // One batch per month from 2026-10 means the 20th lands in 2028-05.
-  assert.match(html, /满 20 次最早要到 2028年5月/)
+  // One batch per month from 2026-10 means the 12th lands in 2027-09.
+  assert.match(html, /满 12 次最早要到 2027年9月/)
+  // That date only holds while the rules do — a version bump restarts the count.
+  assert.match(html, /前提是这段时间内规则版本不再变动/)
+  // The two gates are different numbers now, so the copy must not quote one for both.
+  assert.match(html, /成熟样本满 20 个、月度基准批次满 12 次/)
 })
 
 test('a cohort that has not started yet says so instead of projecting a date', () => {
