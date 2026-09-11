@@ -17,6 +17,7 @@ import {
   recordSignalTransition,
   resolvePendingOutcomes,
 } from '../db/signal-log.ts'
+import { recordFearGreedReading } from '../db/market-background-log.ts'
 import {
   getLatestCompletedSchedulerShadowState,
   getLatestShadowState,
@@ -211,6 +212,9 @@ export async function buildDashboard(config: ServiceConfig, now = new Date()): P
     }
   }
   resolvePendingOutcomes(db, dailyResult.data ?? {}, now, delayedEnd)
+  // Best effort: Fear & Greed publishes only the current value, so an unrecorded day is
+  // gone permanently. Still excluded from voting — this preserves the series, nothing more.
+  recordFearGreedReading(db, fearGreedResult.data, now)
 
   const charts = CORE_ASSETS.reduce<DashboardApiResponse['charts']>((result, symbol) => ({
     ...result,

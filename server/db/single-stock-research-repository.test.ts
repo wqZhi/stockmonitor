@@ -169,7 +169,7 @@ test('repairs an early v13 schema in place without losing research rows or advan
   assert.equal(database.prepare('SELECT symbol FROM single_stock_research_observations WHERE id = 7').get()?.symbol, 'AAPL')
   assert.equal(database.prepare(`SELECT excess_return_pct FROM single_stock_research_outcomes
     WHERE observation_id = 7 AND horizon = 5`).get()?.excess_return_pct, 4)
-  assert.equal(database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version, 20)
+  assert.equal(database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version, 21)
   const runSql = String(database.prepare(`SELECT sql FROM sqlite_master
     WHERE type = 'table' AND name = 'single_stock_research_runs'`).get()?.sql)
   const observationSql = String(database.prepare(`SELECT sql FROM sqlite_master

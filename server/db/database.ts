@@ -10,6 +10,7 @@ import { applyOpportunityFeedbackMigration } from './migrations/v17-opportunity-
 import { applyOpportunityTrendMigration } from './migrations/v18-opportunity-trend.ts'
 import { applyTrendValidationMigration } from './migrations/v19-trend-validation.ts'
 import { applySignalOutcomeBenchmarkMigration } from './migrations/v20-signal-outcome-benchmark.ts'
+import { applyMarketBackgroundMigration } from './migrations/v21-market-background-history.ts'
 
 const DEFAULT_DB_PATH = fileURLToPath(new URL('../../data/signals.sqlite', import.meta.url))
 
@@ -434,6 +435,7 @@ export function migrateDatabase(db: DatabaseSync): void {
     applyOpportunityTrendMigration(db)
     applyTrendValidationMigration(db)
     applySignalOutcomeBenchmarkMigration(db)
+    applyMarketBackgroundMigration(db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
