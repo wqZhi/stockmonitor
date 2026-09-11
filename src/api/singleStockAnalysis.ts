@@ -78,9 +78,34 @@ export interface DrawdownGridPlan {
   readonly notes: readonly string[]
 }
 
+export interface ValuationPoint {
+  readonly date: string
+  readonly price: number
+  readonly eps: number
+  readonly pe: number
+}
+
+/**
+ * Today's earnings multiple against the company's own point-in-time history.
+ * Displayed only — it gates nothing, and the drawdown grid does not read it.
+ */
+export interface ValuationPercentile {
+  readonly symbol: string
+  readonly status: 'AVAILABLE' | 'INSUFFICIENT_DATA' | 'NOT_MEANINGFUL'
+  readonly reason: string
+  readonly currentPe?: number
+  readonly percentile?: number
+  readonly medianPe?: number
+  readonly minPe?: number
+  readonly maxPe?: number
+  readonly samples?: number
+  readonly history?: readonly ValuationPoint[]
+}
+
 interface SingleStockAnalysisBase {
   readonly drawdownDecomposition: DrawdownDecomposition
   readonly financialSafety?: FinancialSafety
+  readonly valuation?: ValuationPercentile
   readonly drawdownGrid?: DrawdownGridPlan
   readonly symbol: MarketSymbol
   readonly displayName: string

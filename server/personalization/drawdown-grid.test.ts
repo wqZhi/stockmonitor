@@ -150,3 +150,19 @@ test('spreading the same capital across bands beats buying the high', () => {
   // The perfect entry is better still — and is exactly what no method can obtain.
   assert.ok((recovery / 1000 - 1) * 100 > gridReturnPct, '精准抄底更优，但事前无法获得')
 })
+
+test('valuation does not gate the grid, whatever the multiple says', () => {
+  // The grid reads only the drawdown decomposition and the solvency check. Valuation is
+  // measurement: if it ever becomes a gate, that must be a deliberate change with
+  // evidence behind it, not something that leaked in through a shared input object.
+  const args = [
+    'SNDK', decomposition(), safety(),
+    { portfolioValueCents: 10_000_000, currentPositionBps: 0, cashLimitCents: 99_000_000 },
+  ] as const
+  const plan = buildDrawdownGrid(...args)
+  assert.equal(plan.status, 'ELIGIBLE')
+  // Function.length counts parameters before the first default, so 4 here (config
+  // defaults). The point is that the signature takes no valuation input at all.
+  assert.equal(buildDrawdownGrid.length, 4, '必填入参仍为：标的、回撤分解、财务安全、仓位——没有估值')
+  assert.doesNotMatch(JSON.stringify(plan), /valuation|估值|市盈|percentile/i, '网格输出不得引用估值')
+})

@@ -1,4 +1,4 @@
-import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification, FinancialSafety, SafetyRating, DrawdownGridPlan } from '../api/singleStockAnalysis'
+import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification, FinancialSafety, SafetyRating, DrawdownGridPlan, ValuationPercentile } from '../api/singleStockAnalysis'
 import type { WatchlistItem } from '../api/watchlist'
 import type { SingleStockResearch } from '../api/singleStockResearch'
 import type { DashboardMode } from '../lib/preferences'
@@ -245,6 +245,44 @@ function DrawdownGridPanel({ data }: { data: DrawdownGridPlan | undefined }) {
   )
 }
 
+
+/**
+ * Where the multiple sits in the company's own point-in-time history. Explicitly a
+ * measurement: it does not feed the grid gates, and the panel says so, because a number
+ * shown beside a recommendation is otherwise assumed to have produced it.
+ */
+function ValuationPanel({ data }: { data: ValuationPercentile | undefined }) {
+  if (!data || data.status !== 'AVAILABLE') {
+    return (
+      <section className="single-stock-valuation valuation-absent" aria-labelledby="valuation-title">
+        <header><h2 id="valuation-title">估值分位</h2><strong>不可用</strong></header>
+        <p className="valuation-reason">{data?.reason ?? '未取到财报数据，无法计算估值分位。'}</p>
+      </section>
+    )
+  }
+  const percentile = data.percentile ?? 0
+  const tone = percentile >= 80 ? 'rich' : percentile <= 20 ? 'cheap' : 'mid'
+  return (
+    <section className={`single-stock-valuation valuation-${tone}`} aria-labelledby="valuation-title">
+      <header>
+        <h2 id="valuation-title">估值分位</h2>
+        <strong>{percentile}% 分位</strong>
+      </header>
+      <dl className="valuation-metrics">
+        <div><dt>当前 PE</dt><dd>{data.currentPe}</dd></div>
+        <div><dt>历史中位</dt><dd>{data.medianPe}</dd></div>
+        <div><dt>历史区间</dt><dd>{data.minPe}–{data.maxPe}</dd></div>
+        <div><dt>样本</dt><dd>{data.samples}</dd></div>
+      </dl>
+      <p className="valuation-note">
+        与该公司自身历史相比，非跨公司比较。每个历史点只使用当日已提交的 EPS（point-in-time），
+        重述不会改写过去的倍数；亏损年份跳过。
+        <strong>仅作观察，不参与回撤网格的任何门禁。</strong>
+      </p>
+    </section>
+  )
+}
+
   return (
     <section className="single-stock-analysis" aria-labelledby="single-stock-title" aria-busy={loading}>
       <header>
@@ -260,6 +298,7 @@ function DrawdownGridPanel({ data }: { data: DrawdownGridPlan | undefined }) {
         <ObservationMetrics data={data} compact={mode === 'quick'} />
         <DrawdownDecompositionPanel data={data.drawdownDecomposition} />
         {mode === 'advanced' ? <FinancialSafetyPanel data={data.financialSafety} /> : null}
+        {mode === 'advanced' ? <ValuationPanel data={data.valuation} /> : null}
         {mode === 'advanced' ? <DrawdownGridPanel data={data.drawdownGrid} /> : null}
         {mode === 'advanced' ? <CompanyReference data={data} /> : null}
         <div className="single-stock-provenance">

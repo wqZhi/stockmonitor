@@ -1,11 +1,12 @@
 import type { SqliteSingleStockProfileRepository, SingleStockProfile } from '../db/single-stock-profile-repository.ts'
 import type { SqliteWatchlistRepository } from '../db/watchlist-repository.ts'
-import type { BarsBySymbol, ProviderResult } from '../providers/types.ts'
+import type { BarsBySymbol, MarketBar, ProviderResult } from '../providers/types.ts'
 import { normalizeMarketSymbol } from '../../src/types.ts'
 import { buildSingleStockAnalysis, expectedLatestNyseDailyDate } from './analysis.ts'
 import { decomposeDrawdown } from '../market/drawdown-decomposition.ts'
 import { sectorEtfFor } from '../config/sectorMap.ts'
 import { assessFinancialSafety, type FinancialSafety } from './financial-safety.ts'
+import { buildValuationPercentile, type ValuationPercentile } from './valuation.ts'
 import type { CikLookup } from './cik-lookup.ts'
 import { SecXbrlProvider } from '../providers/sec-xbrl.ts'
 import { buildDrawdownGrid, type DrawdownGridPlan } from '../personalization/drawdown-grid.ts'
@@ -59,14 +60,23 @@ export class SingleStockAnalysisService {
    * Non-critical side path: SEC being slow, rate limited or missing a company must
    * degrade this one panel, never the price analysis the page is built on.
    */
-  private async assessSafety(symbol: string): Promise<FinancialSafety | undefined> {
-    if (!this.financialSafety) return undefined
+  private async readFilings(symbol: string, bars: readonly MarketBar[]): Promise<{
+    safety?: FinancialSafety
+    valuation?: ValuationPercentile
+  }> {
+    if (!this.financialSafety) return {}
     try {
       const cik = await this.financialSafety.lookup.cikFor(symbol)
-      if (cik === undefined) return undefined
-      return assessFinancialSafety(symbol, await this.financialSafety.provider.getCompanyFacts(cik))
+      if (cik === undefined) return {}
+      const facts = await this.financialSafety.provider.getCompanyFacts(cik)
+      return {
+        safety: assessFinancialSafety(symbol, facts),
+        // Measurement only: valuation is displayed and gates nothing. It joins the
+        // decision when the replay harness shows it earns a place, not before.
+        valuation: buildValuationPercentile(symbol, bars, facts),
+      }
     } catch {
-      return undefined
+      return {}
     }
   }
 
@@ -97,7 +107,7 @@ export class SingleStockAnalysisService {
       throw new SingleStockAnalysisError('PROVIDER_UNAVAILABLE', '单股行情暂不可用，请稍后重试')
     }
     const drawdownDecomposition = decomposeDrawdown(symbol, result.data)
-    const financialSafety = await this.assessSafety(symbol)
+    const { safety: financialSafety, valuation } = await this.readFilings(symbol, result.data[symbol] ?? [])
     const drawdownGrid = this.buildGrid(symbol, drawdownDecomposition, financialSafety)
     const freshness = buildFreshness(computed.marketDataAt, end)
     const common = Object.freeze({
@@ -113,6 +123,7 @@ export class SingleStockAnalysisService {
       missingCapabilities: MISSING_CAPABILITIES,
       drawdownDecomposition,
       financialSafety,
+      valuation,
       drawdownGrid,
     })
     return Object.freeze({ ...common, ...computed })

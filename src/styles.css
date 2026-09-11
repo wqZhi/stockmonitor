@@ -950,3 +950,26 @@ button { cursor: pointer; }
 .grid-bands .band-triggered { background: var(--surface-muted, #f1f5f9); }
 .grid-bands .band-pending { color: var(--text-muted, #94a3b8); }
 .grid-notes { margin: 12px 0 0; padding-left: 18px; font-size: 11px; line-height: 1.7; color: var(--text-muted, #94a3b8); }
+
+/* 估值分位：与自身历史相比，仅作观察 */
+.single-stock-valuation {
+  margin-top: 16px; padding: 16px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid var(--valuation-accent, #94a3b8);
+  border-radius: 10px; background: var(--surface, #fff);
+}
+.single-stock-valuation.valuation-cheap { --valuation-accent: #16a34a; }
+.single-stock-valuation.valuation-mid { --valuation-accent: #64748b; }
+.single-stock-valuation.valuation-rich { --valuation-accent: #d97706; }
+.single-stock-valuation.valuation-absent { --valuation-accent: #94a3b8; }
+.single-stock-valuation header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.single-stock-valuation h2 { margin: 0; font-size: 15px; }
+.single-stock-valuation header strong { color: var(--valuation-accent); font-size: 15px; }
+.valuation-reason { margin: 8px 0 0; font-size: 13px; color: var(--text-secondary, #475569); }
+.valuation-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 12px 0 0;
+}
+.valuation-metrics > div { padding: 10px 12px; border-radius: 8px; background: var(--surface-muted, #f8fafc); }
+.valuation-metrics dt { font-size: 12px; color: var(--text-secondary, #64748b); }
+.valuation-metrics dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.valuation-note { margin: 12px 0 0; font-size: 11px; line-height: 1.6; color: var(--text-muted, #94a3b8); }
