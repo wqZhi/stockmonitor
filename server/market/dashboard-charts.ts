@@ -114,6 +114,7 @@ const DAILY_RANGE_COUNTS: Readonly<Record<Exclude<ChartRange, '1D'>, number>> = 
   '5D': 5,
   '1M': 22,
   '6M': 126,
+  '1Y': 252,
 }
 
 export function buildChartRanges(
@@ -127,5 +128,6 @@ export function buildChartRanges(
     '5D': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['5D'], asOf),
     '1M': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['1M'], asOf),
     '6M': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['6M'], asOf),
+    '1Y': dailyPoints(dailyBars, DAILY_RANGE_COUNTS['1Y'], asOf),
   }
 }

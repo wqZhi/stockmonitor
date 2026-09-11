@@ -17,7 +17,7 @@ export interface ChartPoint {
   volatility?: number
 }
 
-export type ChartRange = '1D' | '5D' | '1M' | '6M'
+export type ChartRange = '1D' | '5D' | '1M' | '6M' | '1Y'
 export type ChartRanges = Readonly<Record<ChartRange, readonly ChartPoint[]>>
 
 export interface DashboardProviderMeta {
@@ -32,6 +32,8 @@ export interface DashboardProviderMeta {
 export interface DashboardMeta {
   status: 'live' | 'partial'
   generatedAt: string
+  /** Sector counts a direction needs to reach WATCH / SETUP. Absent on older local servers. */
+  stageThresholds?: { watchSectors: number; setupSectors: number }
   delayedByMinutes: number
   marketSession: '盘前' | '交易中' | '盘后' | '休市'
   providers: readonly DashboardProviderMeta[]

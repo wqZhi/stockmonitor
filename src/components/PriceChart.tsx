@@ -10,6 +10,7 @@ const RANGE_LABELS: Readonly<Record<ChartRange, string>> = {
   '5D': '5日',
   '1M': '1月',
   '6M': '6月',
+  '1Y': '1年',
 }
 const RANGES = Object.keys(RANGE_LABELS) as readonly ChartRange[]
 

@@ -7,6 +7,7 @@ import type { MarketVerdict } from '../../server/market/market-verdict'
 import type { PriceLevel } from '../../server/market/price-levels'
 import { deriveSignal } from '../lib/signal'
 import { topFactors } from '../lib/quick-factors'
+import { AssetTabs } from './AssetTabs'
 import { previousStateLabel, stateLabel } from './SignalTimeline'
 import type { CoreAssetId } from '../types'
 
@@ -360,28 +361,15 @@ export function QuickDashboard({
         </div>
       </section>
 
-      <div className="quick-asset-bar">
-        <div className="quick-asset-tabs" role="group" aria-label="选择焦点标的">
-          {assets.map((asset) => (
-            <button
-              type="button"
-              key={asset.id}
-              aria-pressed={asset.id === selectedAsset}
-              onClick={() => onSelectAsset(asset.id)}
-            >
-              {asset.id}
-            </button>
-          ))}
-          {extraSymbols?.map((symbol) => (
-            <button type="button" key={symbol} onClick={() => onSelectSymbol?.(symbol)} aria-pressed={false}>{symbol}</button>
-          ))}
-          {onOpenWatchlist && <button type="button" className="quick-asset-add" onClick={onOpenWatchlist}>+ 自选</button>}
-        </div>
-        <span className="quick-asset-source">
-          数据来源：{meta?.source ?? assets[0]?.source ?? '等待真实行情'}
-          {meta?.generatedAt && ` · 美东时间 ${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}`}
-        </span>
-      </div>
+      <AssetTabs
+        assetIds={assets.map((asset) => asset.id)}
+        selected={selectedAsset}
+        onSelect={onSelectAsset}
+        extraSymbols={extraSymbols}
+        onSelectSymbol={onSelectSymbol}
+        onOpenWatchlist={onOpenWatchlist}
+        meta={`数据来源：${meta?.source ?? assets[0]?.source ?? '等待真实行情'}${meta?.generatedAt ? ` · 美东时间 ${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}` : ''}`}
+      />
 
       <div className="quick-card-grid">
         {assets.map((asset) => {

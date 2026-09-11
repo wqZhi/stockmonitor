@@ -266,6 +266,7 @@ export async function buildDashboard(config: ServiceConfig, now = new Date()): P
     meta: {
       status: providers.every((provider) => provider.ok) ? 'live' : 'partial',
       generatedAt: now.toISOString(),
+      stageThresholds: { watchSectors: rules.stage.watchSectors, setupSectors: rules.stage.setupSectors },
       delayedByMinutes: 15,
       marketSession: session,
       providers,
@@ -1096,6 +1097,18 @@ function setupEvidenceGap(
   return `距进入 Setup 还缺 ${remaining} 个同方向独立板块`
 }
 
+/**
+ * IWM/SPY feeds the breadth vote and HYG/LQD feeds the crossAsset vote, so those two
+ * readings really do move the conclusion. Everything else on the band is context:
+ * volatility and sentiment are barred from voting, and rates and the dollar are not
+ * inputs to any vote at all.
+ */
+const DIRECTION_PULSE_LABELS: ReadonlySet<string> = new Set(['IWM / SPY', 'HYG / LQD'])
+
+export function pulseRole(label: string): NonNullable<PulseMetric['role']> {
+  return DIRECTION_PULSE_LABELS.has(label) ? 'DIRECTION' : 'CONTEXT'
+}
+
 function buildPulseMetrics(
   indices: Partial<Record<'VIX' | 'VXN', IndexReading>>,
   tenYearYield: FredReading | undefined,
@@ -1106,7 +1119,7 @@ function buildPulseMetrics(
 ): readonly PulseMetric[] {
   const spyVolatility = resolveVolatilityContext(metrics.SPY, indices, now)
   const qqqVolatility = resolveVolatilityContext(metrics.QQQ, indices, now)
-  return [
+  return ([
     volatilityPulse('VIX', spyVolatility, 'SPY'),
     volatilityPulse('VXN', qqqVolatility, 'QQQ'),
     buildTenYearYieldPulse(tenYearYield),
@@ -1114,7 +1127,7 @@ function buildPulseMetrics(
     simplePulse('IWM / SPY', shared.iwmSpy, shared.iwmSpy, 'DELAYED', '%'),
     simplePulse('HYG / LQD', shared.hygLqd, shared.hygLqd, 'DELAYED', '%'),
     fearGreedPulse(fearGreed, now),
-  ]
+  ] as readonly PulseMetric[]).map((metric) => ({ ...metric, role: pulseRole(metric.label) }))
 }
 
 export function buildTenYearYieldPulse(reading: FredReading | undefined): PulseMetric {

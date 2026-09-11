@@ -1,16 +1,11 @@
 import { useState } from 'react'
 
-import { AssetSummary } from './components/AssetSummary'
-import { DecisionPanel } from './components/DecisionPanel'
 import { DynamicEtfSummary } from './components/DynamicEtfSummary'
 import { EvidenceRelationship } from './components/EvidenceRelationship'
 import { Header } from './components/Header'
-import { MarketPulse } from './components/MarketPulse'
-import { PriceChart } from './components/PriceChart'
 import { PersonalizedDecision } from './components/PersonalizedDecision'
+import { AdvancedDashboard } from './components/AdvancedDashboard'
 import { QuickDashboard } from './components/QuickDashboard'
-import { SectorDetail } from './components/SectorDetail'
-import { SectorMatrix } from './components/SectorMatrix'
 import { SingleStockPartialAnalysis } from './components/SingleStockPartialAnalysis'
 import { SettingsDrawer } from './components/SettingsDrawer'
 import { SignalTimeline } from './components/SignalTimeline'
@@ -317,14 +312,14 @@ function App() {
             <button type="button" onClick={() => void dashboard.refresh()}>立即重试</button>
           </section>
         )}
-        {mode !== 'quick' && <WatchlistBar
+        {selectedIsSingleStock || mode === 'personalized' ? <WatchlistBar
           items={watchlist.data?.items ?? []}
           selectedSymbol={selectedSymbol}
           loading={watchlist.loading}
           error={watchlist.listError}
           onSelect={setSelectedSymbol}
           onOpenManager={() => setWatchlistOpen(true)}
-        />}
+        /> : null}
         {selectedIsSingleStock && selectedWatchlistItem ? (
           <SingleStockPartialAnalysis
             item={selectedWatchlistItem}
@@ -384,30 +379,29 @@ function App() {
           />
         ) : (
           <>
-            <MarketPulse metrics={pulseMetrics} />
-            <section className="asset-grid" aria-label="标的摘要">
-              {assets.map((asset) => (
-                <AssetSummary key={asset.id} asset={asset} selected={asset.id === selectedAsset} onSelect={(assetId) => setSelectedSymbol(normalizeMarketSymbol(assetId))} />
-              ))}
-            </section>
-            <section className="primary-workspace">
-              <PriceChart
-                asset={activeAsset}
-                range={range}
-                onRangeChange={setRange}
-                points={dashboard.data.charts[selectedAsset][range]}
-                signals={dashboard.data.chartSignals?.[selectedAsset] ?? []}
-                comparison={dashboard.data.contributionComparison?.[selectedAsset]}
-              />
-              <DecisionPanel
-                asset={activeAsset}
-                liveCopy={dashboard.data?.quickViews[selectedAsset]}
-                leverageCards={dashboard.data?.leverageRisk[selectedAsset]}
-              />
-            </section>
+            <AdvancedDashboard
+              assets={assets}
+              selectedAsset={selectedAsset}
+              activeAsset={activeAsset}
+              selectedSector={selectedSector}
+              onSelectAsset={(asset) => setSelectedSymbol(normalizeMarketSymbol(asset))}
+              onSelectSector={selectMatrixCell}
+              quickView={dashboard.data.quickViews[selectedAsset]}
+              details={details}
+              pulseMetrics={pulseMetrics}
+              charts={dashboard.data.charts[selectedAsset]}
+              chartSignals={dashboard.data.chartSignals?.[selectedAsset]}
+              comparison={dashboard.data.contributionComparison?.[selectedAsset]}
+              range={range}
+              onRangeChange={setRange}
+              signalLog={dashboard.data.signalLog}
+              leverageCards={dashboard.data.leverageRisk[selectedAsset]}
+              meta={dashboard.data.meta}
+              extraSymbols={(watchlist.data?.items ?? []).filter((item) => !item.isCoreAsset).map((item) => item.symbol)}
+              onSelectSymbol={(symbol) => setSelectedSymbol(normalizeMarketSymbol(symbol))}
+              onOpenWatchlist={() => setWatchlistOpen(true)}
+            />
             <EvidenceRelationship asset={activeAsset} details={details} />
-            <SectorMatrix assets={assets} selectedAsset={selectedAsset} selectedSector={selectedSector} onSelect={selectMatrixCell} />
-            <SectorDetail asset={selectedAsset} sector={selectedSector} details={details} />
             <SignalTimeline entries={dashboard.data?.signalLog} />
           </>
         )}
