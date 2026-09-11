@@ -1,6 +1,9 @@
 import { planShadowAutomation, type ShadowAutomationState } from './shadow-automation.ts'
 
-export type DevChildName = 'WEB' | 'SHADOW' | 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND'
+export type DevChildName = 'WEB' | 'SHADOW' | 'OPPORTUNITY' | 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND'
+
+/** Long-running children supervised with restart backoff; both are noncritical bypasses. */
+type ResidentName = 'SHADOW' | 'OPPORTUNITY'
 
 export interface DevCommand {
   readonly command: string
@@ -35,6 +38,7 @@ interface DevSupervisorDependencies {
   readonly shadowStableResetMilliseconds?: number
   readonly researchEnabled?: boolean
   readonly trendEnabled?: boolean
+  readonly opportunityEnabled?: boolean
 }
 
 export interface DevSupervisor {
@@ -48,6 +52,11 @@ interface TrackedChild {
   readonly handle: ChildHandle
   settled: boolean
 }
+
+const RESIDENT_LABELS: Readonly<Record<ResidentName, string>> = Object.freeze({
+  SHADOW: 'Shadow Worker',
+  OPPORTUNITY: '机会雷达 Worker',
+})
 
 const DEFAULT_LOGGER: DevLogger = {
   info: (message) => console.log(message),
@@ -77,10 +86,7 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
   let running = false
   let stopping: Promise<void> | undefined
   let web: TrackedChild | undefined
-  let shadow: TrackedChild | undefined
   let maintenanceTimer: unknown
-  let restartTimer: unknown
-  let restartAttempt = 0
   let automationState: ShadowAutomationState = { reportedDates: [] }
   const oneShots = new Map<DevChildName, TrackedChild>()
 
@@ -93,35 +99,57 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
   const spawnTracked = (name: DevChildName, command = dependencies.commands[name]): TrackedChild =>
     track(dependencies.spawn(name, command))
 
-  const scheduleShadowRestart = () => {
-    if (!running || restartTimer !== undefined || restartAttempt >= restartDelays.length) return
-    const delay = restartDelays[restartAttempt] ?? restartDelays.at(-1) ?? 0
-    restartAttempt += 1
-    logger.warn(`[dev] Shadow Worker 已停止；${Math.ceil(delay / 1_000)} 秒后尝试重启，Web 继续运行。`)
-    restartTimer = setTimeoutFn(() => {
-      restartTimer = undefined
-      startShadow()
-    }, delay)
-  }
+  const createResident = (name: ResidentName) => {
+    const label = RESIDENT_LABELS[name]
+    let child: TrackedChild | undefined
+    let restartTimer: unknown
+    let restartAttempt = 0
 
-  const startShadow = () => {
-    if (!running || shadow && !shadow.settled) return
-    try {
-      const startedAt = now().getTime()
-      const candidate = spawnTracked('SHADOW')
-      shadow = candidate
-      void candidate.handle.exited.then((code) => {
-        if (shadow === candidate) shadow = undefined
-        if (!running) return
-        if (now().getTime() - startedAt >= shadowStableReset) restartAttempt = 0
-        logger.warn(`[dev] Shadow Worker 退出（code=${code ?? 'signal'}），不会影响 Web 或正式信号。`)
-        scheduleShadowRestart()
-      })
-    } catch (error) {
-      logger.warn(`[dev] Shadow Worker 启动失败：${errorMessage(error)}；Web 继续运行。`)
-      scheduleShadowRestart()
+    const scheduleRestart = () => {
+      if (!running || restartTimer !== undefined || restartAttempt >= restartDelays.length) return
+      const delay = restartDelays[restartAttempt] ?? restartDelays.at(-1) ?? 0
+      restartAttempt += 1
+      logger.warn(`[dev] ${label} 已停止；${Math.ceil(delay / 1_000)} 秒后尝试重启，Web 继续运行。`)
+      restartTimer = setTimeoutFn(() => {
+        restartTimer = undefined
+        start()
+      }, delay)
+    }
+
+    const start = () => {
+      if (!running || child && !child.settled) return
+      try {
+        const startedAt = now().getTime()
+        const candidate = spawnTracked(name)
+        child = candidate
+        void candidate.handle.exited.then((code) => {
+          if (child === candidate) child = undefined
+          if (!running) return
+          if (now().getTime() - startedAt >= shadowStableReset) restartAttempt = 0
+          logger.warn(`[dev] ${label} 退出（code=${code ?? 'signal'}），不会影响 Web 或正式信号。`)
+          scheduleRestart()
+        })
+      } catch (error) {
+        logger.warn(`[dev] ${label} 启动失败：${errorMessage(error)}；Web 继续运行。`)
+        scheduleRestart()
+      }
+    }
+
+    return {
+      start,
+      current: () => child,
+      clear: () => { child = undefined },
+      cancelRestart: () => {
+        if (restartTimer !== undefined) clearTimeoutFn(restartTimer)
+        restartTimer = undefined
+      },
     }
   }
+
+  const residents = [
+    createResident('SHADOW'),
+    ...(dependencies.opportunityEnabled === true ? [createResident('OPPORTUNITY')] : []),
+  ]
 
   const runOneShot = (
     name: 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND',
@@ -209,15 +237,14 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
   const stop = async () => {
     if (stopping) return stopping
     stopping = (async () => {
-      if (!running && !web && !shadow && oneShots.size === 0) return
+      if (!running && !web && residents.every((resident) => !resident.current()) && oneShots.size === 0) return
       running = false
       if (maintenanceTimer !== undefined) clearIntervalFn(maintenanceTimer)
       maintenanceTimer = undefined
-      if (restartTimer !== undefined) clearTimeoutFn(restartTimer)
-      restartTimer = undefined
-      const children = [shadow, ...oneShots.values(), web]
+      for (const resident of residents) resident.cancelRestart()
+      const children = [...residents.map((resident) => resident.current()), ...oneShots.values(), web]
       await Promise.all(children.map(stopChild))
-      shadow = undefined
+      for (const resident of residents) resident.clear()
       web = undefined
       oneShots.clear()
     })()
@@ -239,7 +266,7 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
         logger.error(`[dev] Web 主服务退出（code=${code ?? 'signal'}），正在关闭后台任务。`)
         void stop().then(() => dependencies.onWebExit?.(code))
       })
-      startShadow()
+      for (const resident of residents) resident.start()
       maintenanceTimer = setIntervalFn(() => { void runMaintenance() }, maintenanceInterval)
       await runMaintenance()
     } catch (error) {

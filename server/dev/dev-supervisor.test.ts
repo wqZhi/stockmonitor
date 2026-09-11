@@ -28,6 +28,7 @@ function fakeChild(name: DevChildName) {
 const COMMANDS: Readonly<Record<DevChildName, DevCommand>> = {
   WEB: { command: 'node', args: ['vite.js'] },
   SHADOW: { command: 'node', args: ['shadow-worker.ts'] },
+  OPPORTUNITY: { command: 'node', args: ['opportunity-worker.ts'] },
   HEALTH: { command: 'node', args: ['shadow-health.ts'] },
   REPORT: { command: 'node', args: ['shadow-report.ts'] },
   RESEARCH: { command: 'node', args: ['single-stock-research.ts'] },
@@ -616,6 +617,75 @@ test('research feature flag disables the automatic one-shot without affecting we
   assert.equal(spawned.includes('RESEARCH'), false)
   const stopping = supervisor.stop()
   report.exit.resolve(0)
+  shadow.exit.resolve(0)
+  web.exit.resolve(0)
+  await stopping
+})
+
+test('supervises the opportunity worker only when the radar flag is on, restarting it like shadow', async () => {
+  const web = fakeChild('WEB')
+  const shadow = fakeChild('SHADOW')
+  const firstRadar = fakeChild('OPPORTUNITY')
+  const secondRadar = fakeChild('OPPORTUNITY')
+  const radars = [firstRadar, secondRadar]
+  const spawned: DevChildName[] = []
+  let restart: (() => void) | undefined
+  const supervisor = createDevSupervisor({
+    commands: COMMANDS,
+    now: OFF_HOURS_NOW,
+    opportunityEnabled: true,
+    spawn: (name) => {
+      spawned.push(name)
+      if (name === 'WEB') return web.child
+      if (name === 'SHADOW') return shadow.child
+      return radars.shift()?.child ?? secondRadar.child
+    },
+    logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => undefined,
+    setTimeoutFn: (callback) => { restart = callback; return 2 },
+    clearTimeoutFn: () => undefined,
+  })
+
+  await supervisor.start()
+  assert.deepEqual(spawned, ['WEB', 'SHADOW', 'OPPORTUNITY'])
+
+  firstRadar.exit.resolve(1)
+  await firstRadar.exit.promise
+  await Promise.resolve()
+  restart?.()
+  assert.deepEqual(spawned, ['WEB', 'SHADOW', 'OPPORTUNITY', 'OPPORTUNITY'])
+
+  const stopping = supervisor.stop()
+  secondRadar.exit.resolve(0)
+  shadow.exit.resolve(0)
+  web.exit.resolve(0)
+  await stopping
+  assert.deepEqual(secondRadar.signals, ['SIGTERM'])
+})
+
+test('leaves the opportunity worker unspawned when the radar flag is off', async () => {
+  const web = fakeChild('WEB')
+  const shadow = fakeChild('SHADOW')
+  const spawned: DevChildName[] = []
+  const supervisor = createDevSupervisor({
+    commands: COMMANDS,
+    now: OFF_HOURS_NOW,
+    spawn: (name) => {
+      spawned.push(name)
+      return name === 'WEB' ? web.child : shadow.child
+    },
+    logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => undefined,
+    setTimeoutFn: () => 2,
+    clearTimeoutFn: () => undefined,
+  })
+
+  await supervisor.start()
+  assert.deepEqual(spawned, ['WEB', 'SHADOW'])
+
+  const stopping = supervisor.stop()
   shadow.exit.resolve(0)
   web.exit.resolve(0)
   await stopping

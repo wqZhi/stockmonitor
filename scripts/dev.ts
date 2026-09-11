@@ -21,12 +21,17 @@ const SHADOW_HEALTH_ENTRY = fileURLToPath(new URL('./shadow-health.ts', import.m
 const SHADOW_REPORT_ENTRY = fileURLToPath(new URL('./shadow-canary-report.ts', import.meta.url))
 const SINGLE_STOCK_RESEARCH_ENTRY = fileURLToPath(new URL('./single-stock-research.ts', import.meta.url))
 const OPPORTUNITY_TREND_ENTRY = fileURLToPath(new URL('./opportunity-trend.ts', import.meta.url))
+const OPPORTUNITY_WORKER_ENTRY = fileURLToPath(new URL('./opportunity-worker.ts', import.meta.url))
 
 const commands: Readonly<Record<DevChildName, DevCommand>> = Object.freeze({
   WEB: Object.freeze({ command: process.execPath, args: Object.freeze([VITE_ENTRY]) }),
   SHADOW: Object.freeze({
     command: process.execPath,
     args: Object.freeze(['--import', 'tsx', SHADOW_WORKER_ENTRY]),
+  }),
+  OPPORTUNITY: Object.freeze({
+    command: process.execPath,
+    args: Object.freeze(['--import', 'tsx', OPPORTUNITY_WORKER_ENTRY]),
   }),
   HEALTH: Object.freeze({
     command: process.execPath,
@@ -75,11 +80,15 @@ function spawnChild(name: DevChildName, command: DevCommand): ChildHandle {
   }
 }
 
+// Same flag that gates the radar API and UI, so the worker never runs headless.
+const opportunityEnabled = process.env.ENABLE_OPPORTUNITY_RADAR === 'true'
+
 const supervisor = createDevSupervisor({
   commands,
   spawn: spawnChild,
   researchEnabled: process.env.ENABLE_SINGLE_STOCK_RESEARCH !== 'false',
   trendEnabled: process.env.ENABLE_OPPORTUNITY_TREND === 'true',
+  opportunityEnabled,
   onWebExit: (code) => { process.exitCode = code ?? 1 },
 })
 
@@ -98,6 +107,9 @@ process.once('SIGTERM', () => { void shutdown('SIGTERM') })
 try {
   await supervisor.start()
   console.log('[dev] 统一入口已启动：Web/API + Shadow Worker + 自动健康检查 + 收盘报告 + 单股研究采集 + 价格趋势日更。')
+  console.log(opportunityEnabled
+    ? '[dev] 机会雷达 Worker 已纳入托管；SEC 轮询异常只重试，不影响 Web。'
+    : '[dev] 机会雷达未启动：ENABLE_OPPORTUNITY_RADAR 不为 true，雷达面板与 /api 也一并关闭。')
   console.log('[dev] Shadow 属于非关键旁路；异常不会中断 Web，也不会自动切换正式引擎。')
 } catch (error) {
   await supervisor.stop()

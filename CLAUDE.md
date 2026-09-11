@@ -22,13 +22,13 @@
 ## 命令
 
 ```bash
-npm run dev          # 唯一日常入口：Web + API + Shadow worker + 健康检查
-npm test             # 672 tests（截至 2026-09-10）
+npm run dev          # 唯一日常入口：Web + API + Shadow worker + 健康检查 + 机会雷达 worker（ENABLE_OPPORTUNITY_RADAR=true 时）
+npm test             # 779 tests（截至 2026-09-11）
 npm run build        # tsc -b && vite build
 npx tsc --noEmit     # 类型检查
 ```
 
-排错：`npm run dev:web` / `shadow:worker` / `health:shadow` / `opportunity:soak`
+排错：`npm run dev:web` / `shadow:worker` / `opportunity:worker` / `health:shadow` / `opportunity:soak`
 
 ## 结构
 
