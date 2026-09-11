@@ -932,6 +932,7 @@ function createSingleStockAnalysisService(config: ApiPluginConfig, now: () => nu
     (symbols, start, end) => provider.getBars(symbols, '1Day', start, end),
     () => new Date(now()),
     createFinancialSafetyDependency(),
+    new SqlitePersonalizationRepository(database),
   )
 }
 

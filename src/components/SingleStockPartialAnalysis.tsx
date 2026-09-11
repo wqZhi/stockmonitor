@@ -1,4 +1,4 @@
-import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification, FinancialSafety, SafetyRating } from '../api/singleStockAnalysis'
+import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification, FinancialSafety, SafetyRating, DrawdownGridPlan } from '../api/singleStockAnalysis'
 import type { WatchlistItem } from '../api/watchlist'
 import type { SingleStockResearch } from '../api/singleStockResearch'
 import type { DashboardMode } from '../lib/preferences'
@@ -191,6 +191,60 @@ function FinancialSafetyPanel({ data }: { data: FinancialSafety | undefined }) {
   )
 }
 
+
+const usd = (cents: number): string => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+
+/**
+ * The ladder, with the bands the current decline has already reached marked. Deliberately
+ * shows the whole plan rather than a single "buy now" number: seeing the untriggered
+ * depths is what makes the position cap legible before the decline gets there.
+ */
+function DrawdownGridPanel({ data }: { data: DrawdownGridPlan | undefined }) {
+  if (!data) {
+    return (
+      <section className="single-stock-grid grid-absent" aria-labelledby="grid-title">
+        <header><h2 id="grid-title">回撤网格</h2><strong>未配置</strong></header>
+        <p className="grid-reason">尚未保存组合规模与现金约束，无法计算金额与仓位上限。请先在个性化决策中填写。</p>
+      </section>
+    )
+  }
+  if (data.status === 'BLOCKED') {
+    return (
+      <section className="single-stock-grid grid-blocked" aria-labelledby="grid-title">
+        <header><h2 id="grid-title">回撤网格</h2><strong>不启动</strong></header>
+        <p className="grid-reason">{data.blockedReason}</p>
+      </section>
+    )
+  }
+  return (
+    <section className="single-stock-grid grid-eligible" aria-labelledby="grid-title">
+      <header>
+        <h2 id="grid-title">回撤网格</h2>
+        <strong>{data.deepestTriggeredPct === undefined ? '等待第一档' : `已到 ${data.deepestTriggeredPct}% 档`}</strong>
+      </header>
+      <p className="grid-summary">
+        当前距高点 {data.currentDrawdownPct ?? '—'}%，总额度 {usd(data.totalAllocationCents)}，
+        加满后单票不超过 {data.maxPositionBps / 100}%。
+      </p>
+      <table className="grid-bands">
+        <thead><tr><th scope="col">档位</th><th scope="col">金额</th><th scope="col">累计</th><th scope="col">累计仓位</th><th scope="col">状态</th></tr></thead>
+        <tbody>
+          {data.bands.map((band) => (
+            <tr key={band.drawdownPct} className={band.triggered ? 'band-triggered' : 'band-pending'}>
+              <th scope="row">{band.drawdownPct}%</th>
+              <td>{usd(band.amountCents)}</td>
+              <td>{usd(band.cumulativeAmountCents)}</td>
+              <td>{(band.cumulativePositionBps / 100).toFixed(2)}%</td>
+              <td>{band.triggered ? '已触发' : '未触发'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="grid-notes">{data.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+    </section>
+  )
+}
+
   return (
     <section className="single-stock-analysis" aria-labelledby="single-stock-title" aria-busy={loading}>
       <header>
@@ -206,6 +260,7 @@ function FinancialSafetyPanel({ data }: { data: FinancialSafety | undefined }) {
         <ObservationMetrics data={data} compact={mode === 'quick'} />
         <DrawdownDecompositionPanel data={data.drawdownDecomposition} />
         {mode === 'advanced' ? <FinancialSafetyPanel data={data.financialSafety} /> : null}
+        {mode === 'advanced' ? <DrawdownGridPanel data={data.drawdownGrid} /> : null}
         {mode === 'advanced' ? <CompanyReference data={data} /> : null}
         <div className="single-stock-provenance">
           <div><span>数据来源</span><strong>{data.provider.label}</strong></div>

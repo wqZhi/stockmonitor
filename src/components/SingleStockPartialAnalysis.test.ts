@@ -129,3 +129,63 @@ test('a response without the decomposition field renders the rest of the analysi
   assert.doesNotMatch(html, /回撤分解/)
   assert.match(html, /231\.59/, '缺少新字段不得导致整个分析不可用')
 })
+
+const withGrid = (grid: unknown) => ({
+  ...data,
+  drawdownDecomposition: { symbol: 'SNDK', classification: 'SECTOR_CYCLE', reason: '板块级下跌', stockDrawdownPct: -43 },
+  drawdownGrid: grid,
+} as unknown as SingleStockAnalysis)
+
+const ELIGIBLE_GRID = {
+  symbol: 'SNDK', status: 'ELIGIBLE', currentDrawdownPct: -43, deepestTriggeredPct: -40,
+  totalAllocationCents: 800_000, maxPositionBps: 800,
+  bands: [
+    { drawdownPct: -30, amountCents: 200_000, cumulativeAmountCents: 200_000, cumulativePositionBps: 200, triggered: true },
+    { drawdownPct: -40, amountCents: 200_000, cumulativeAmountCents: 400_000, cumulativePositionBps: 400, triggered: true },
+    { drawdownPct: -50, amountCents: 200_000, cumulativeAmountCents: 600_000, cumulativePositionBps: 600, triggered: false },
+    { drawdownPct: -60, amountCents: 200_000, cumulativeAmountCents: 800_000, cumulativePositionBps: 800, triggered: false },
+  ],
+  notes: ['触发条件只有跌幅，不含任何对底部的预测。', '纸面计划：只做记录与测算，不下单。'],
+}
+
+test('the grid shows every band, including the depths not yet reached', () => {
+  const html = render('advanced', { data: withGrid(ELIGIBLE_GRID) })
+  assert.match(html, /回撤网格/)
+  assert.match(html, /已到 -40% 档/)
+  for (const depth of ['-30%', '-40%', '-50%', '-60%']) assert.ok(html.includes(depth), `缺少 ${depth} 档`)
+  assert.match(html, /band-triggered/)
+  assert.match(html, /band-pending/, '未触发的深度也要显示，仓位上限才看得懂')
+  assert.match(html, /\$8,000/, '总额度')
+  assert.match(html, /不超过 8%/)
+})
+
+test('the grid always states that it forecasts nothing and places no orders', () => {
+  const html = render('advanced', { data: withGrid(ELIGIBLE_GRID) })
+  assert.match(html, /不含任何对底部的预测/)
+  assert.match(html, /不下单/)
+})
+
+test('a blocked grid shows the gate reason and no amounts at all', () => {
+  const html = render('advanced', { data: withGrid({
+    symbol: 'XXXX', status: 'BLOCKED', bands: [], totalAllocationCents: 0, maxPositionBps: 800, notes: [],
+    blockedReason: '行业未同步下跌，属公司自身问题。向下加仓可能是在接一把不会反弹的刀。',
+  }) })
+  assert.match(html, /不启动/)
+  assert.match(html, /不会反弹的刀/)
+  assert.doesNotMatch(html, /已触发/, '被拦截时不得出现任何档位金额')
+})
+
+test('an unchecked balance sheet blocks the grid and says so', () => {
+  const html = render('advanced', { data: withGrid({
+    symbol: 'XXXX', status: 'BLOCKED', bands: [], totalAllocationCents: 0, maxPositionBps: 800, notes: [],
+    blockedReason: '未取到 SEC 财报，无法确认偿付能力。未检查不等于安全，因此不启动网格。',
+  }) })
+  assert.match(html, /未检查不等于安全/)
+})
+
+test('without saved portfolio inputs the grid asks for them instead of inventing amounts', () => {
+  const html = render('advanced', { data: withGrid(undefined) })
+  assert.match(html, /未配置/)
+  assert.match(html, /尚未保存组合规模/)
+  assert.doesNotMatch(html, /\$/, '没有组合规模就不得给出任何金额')
+})

@@ -1,0 +1,10 @@
+{
+  "version": "drawdown-grid-v1",
+  "note": "预先承诺的分批加仓阶梯，不是买入信号。触发条件只有一个：距 52 周高点的跌幅。数值可按个人风险承受度调整。",
+  "startDrawdownPct": -30,
+  "stepPct": -10,
+  "bandCount": 4,
+  "maxPositionBps": 800,
+  "eligibleClassifications": ["SECTOR_CYCLE", "BROAD_MARKET"],
+  "eligibleSafetyRatings": ["RESILIENT", "MODERATE"]
+}

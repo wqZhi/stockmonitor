@@ -8,6 +8,8 @@ import { sectorEtfFor } from '../config/sectorMap.ts'
 import { assessFinancialSafety, type FinancialSafety } from './financial-safety.ts'
 import type { CikLookup } from './cik-lookup.ts'
 import { SecXbrlProvider } from '../providers/sec-xbrl.ts'
+import { buildDrawdownGrid, type DrawdownGridPlan } from '../personalization/drawdown-grid.ts'
+import type { SqlitePersonalizationRepository } from '../db/personalization-repository.ts'
 
 export type SingleStockAnalysisErrorCode = 'INVALID_SYMBOL' | 'NOT_FOUND' | 'UNSUPPORTED_ASSET' | 'PROVIDER_UNAVAILABLE'
 
@@ -30,7 +32,28 @@ export class SingleStockAnalysisService {
       readonly lookup: CikLookup
       readonly provider: Pick<SecXbrlProvider, 'getCompanyFacts'>
     },
+    private readonly sizing?: Pick<SqlitePersonalizationRepository, 'getDefaults'>,
   ) {}
+
+  /**
+   * The grid needs portfolio size and the existing weight to compute a cap, and both
+   * are user-entered. Without them there is a ladder shape but no honest amounts, so
+   * nothing is returned rather than sizing against an assumed portfolio.
+   */
+  private buildGrid(
+    symbol: string,
+    decomposition: ReturnType<typeof decomposeDrawdown>,
+    safety: FinancialSafety | undefined,
+  ): DrawdownGridPlan | undefined {
+    if (!this.sizing) return undefined
+    const { profile, preference } = this.sizing.getDefaults(symbol)
+    if (!profile) return undefined
+    return buildDrawdownGrid(symbol, decomposition, safety, {
+      portfolioValueCents: profile.portfolioValueCents,
+      currentPositionBps: preference?.currentPositionBps ?? 0,
+      cashLimitCents: profile.cashLimitCents,
+    })
+  }
 
   /**
    * Non-critical side path: SEC being slow, rate limited or missing a company must
@@ -75,6 +98,7 @@ export class SingleStockAnalysisService {
     }
     const drawdownDecomposition = decomposeDrawdown(symbol, result.data)
     const financialSafety = await this.assessSafety(symbol)
+    const drawdownGrid = this.buildGrid(symbol, drawdownDecomposition, financialSafety)
     const freshness = buildFreshness(computed.marketDataAt, end)
     const common = Object.freeze({
       symbol,
@@ -89,6 +113,7 @@ export class SingleStockAnalysisService {
       missingCapabilities: MISSING_CAPABILITIES,
       drawdownDecomposition,
       financialSafety,
+      drawdownGrid,
     })
     return Object.freeze({ ...common, ...computed })
   }

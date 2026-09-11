@@ -53,9 +53,35 @@ export interface FinancialSafety {
   readonly missing?: readonly string[]
 }
 
+export interface GridBand {
+  readonly drawdownPct: number
+  readonly amountCents: number
+  readonly cumulativeAmountCents: number
+  readonly cumulativePositionBps: number
+  readonly triggered: boolean
+}
+
+/**
+ * A pre-committed ladder, not a buy signal. It forecasts nothing — the trigger is the
+ * drawdown itself. Absent when portfolio inputs have not been saved; BLOCKED when
+ * either gate (sector cycle, solvency) fails.
+ */
+export interface DrawdownGridPlan {
+  readonly symbol: string
+  readonly status: 'ELIGIBLE' | 'BLOCKED'
+  readonly blockedReason?: string
+  readonly currentDrawdownPct?: number
+  readonly deepestTriggeredPct?: number
+  readonly bands: readonly GridBand[]
+  readonly totalAllocationCents: number
+  readonly maxPositionBps: number
+  readonly notes: readonly string[]
+}
+
 interface SingleStockAnalysisBase {
   readonly drawdownDecomposition: DrawdownDecomposition
   readonly financialSafety?: FinancialSafety
+  readonly drawdownGrid?: DrawdownGridPlan
   readonly symbol: MarketSymbol
   readonly displayName: string
   readonly assetType: 'SINGLE_STOCK'
