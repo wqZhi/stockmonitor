@@ -863,3 +863,40 @@ button { cursor: pointer; }
   .opportunity-runtime > div { border-right: 0; }
   .opportunity-detail-drawer { width: 100vw; }
 }
+
+/* 回撤分解：个股 / 行业 / 大盘三层对比 */
+.single-stock-drawdown {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 4px solid var(--drawdown-accent, #94a3b8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.single-stock-drawdown.drawdown-sector { --drawdown-accent: #2563eb; }
+.single-stock-drawdown.drawdown-stock { --drawdown-accent: #dc2626; }
+.single-stock-drawdown.drawdown-broad { --drawdown-accent: #d97706; }
+.single-stock-drawdown.drawdown-none { --drawdown-accent: #94a3b8; }
+.single-stock-drawdown header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.single-stock-drawdown h2 { margin: 0; font-size: 15px; }
+.single-stock-drawdown header strong { color: var(--drawdown-accent); font-size: 15px; }
+.drawdown-reason { margin: 8px 0 12px; font-size: 13px; color: var(--text-secondary, #475569); }
+.drawdown-layers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.drawdown-layers > div {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-muted, #f8fafc);
+}
+.drawdown-layers dt { font-size: 12px; color: var(--text-secondary, #64748b); }
+.drawdown-layers dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.drawdown-note { margin: 12px 0 0; font-size: 11px; color: var(--text-muted, #94a3b8); }

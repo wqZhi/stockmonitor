@@ -1,6 +1,6 @@
 # 核心引擎重构计划（Core Engine Rework）
 
-> 状态：**Phase 0、Phase 1 已完成**（2026-09-10）；Phase 1 退出条件中的超额收益对比待样本积累；Phase 2–5 未开始
+> 状态：**Phase 0、1、2 已完成**（2026-09-10）；Phase 1 退出条件中的超额收益对比待样本积累；Phase 3–5 未开始
 > 单一事实来源：本文件覆盖**核心六板块引擎、个股决策、个性化倍数**三条线。
 > 平行线：机会雷达 / Trend 见 [`opportunity-radar-master-roadmap.md`](./opportunity-radar-master-roadmap.md)。两份计划互不覆盖，边界见第 3 节。
 > 预算约束：**全部 Phase 零数据成本**。不购买任何付费数据源。
@@ -197,7 +197,35 @@ live DB 当前 `signals` 仅 89 条、`signal_outcomes` 267 条，跨度 6 周�
 
 ### 退出条件
 
-用真实持仓跑一遍，能一眼分出"板块周期"与"公司独有事件"。
+用真实持仓跑一遍，能一眼分出"板块周期"与"公司独有事件"。✅
+
+### 完成记录（2026-09-10）
+
+- `config/sector-map.json`：123 个代码 → 12 个行业 ETF；未收录的代码判为 `UNMAPPED`，不做行业对比也不猜。
+- `server/config/sectorMap.ts`：加载与校验，拒绝指向未定义 ETF 的 ticker。
+- `server/market/drawdown-decomposition.ts`：252 日窗口的个股 / 行业 / 大盘三层回撤，复用既有 `drawdown()`。
+- 7 个行业 ETF（XLF/XLV/XLE/XLI/XLB/XLRE/XLC）并入既有多标的日线请求，标的数 18 → 25，**不增加往返**。
+- 个股服务取数窗口 90 天 → 430 天（覆盖 252 日窗口；21 日部分分析只读尾部，不受影响）。
+- UI：`DrawdownDecompositionPanel`，三层数字同屏 + 分类 + 临时阈值声明。
+
+**分类顺序的修正**：初版先判"个股 vs 行业"再判"行业 vs 大盘"，导致 SNDK -57% / SMH -38% 被判为公司自身问题。但**高 beta 纯标的在行业下跌中本来就跌得比宽基 ETF 多，那是 beta 不是公司出事**。改为先判行业是否在下跌；行业确在下跌时，只有跌幅超出 `outlierWithinSectorGapPct`（-30%）才算离群。
+
+**真实数据验收**（430 天日线，297 个交易日）：
+
+| 标的 | 分类 | 个股 | 行业 | 大盘 |
+|---|---|---|---|---|
+| SNDK | SECTOR_CYCLE | -27.51% | SMH -16.24% | -2.58% |
+| WDC | SECTOR_CYCLE | -38.21% | SMH -16.24% | -2.58% |
+| NVDA | NOT_IN_DRAWDOWN | -7.16% | SMH -16.24% | -2.58% |
+| TSLA | STOCK_SPECIFIC | -25.79% | XLY -9.72% | -2.58% |
+
+同属半导体的 SNDK/WDC 与 NVDA 得到不同结论——**架构第一次能区分个股**。
+
+**`SECTOR_BENCHMARK` 仍留在 `missingCapabilities`**：回撤只是行业基准的一个维度，估值与基本面对比尚未接入，不得据此宣称该能力已具备。
+
+**组件边界防御**：`drawdownDecomposition` 来自网络，字段缺失时面板返回 null 而非让整个个股分析崩溃。已有测试覆盖。
+
+**局限**：阈值为临时值，未做 beta 调整；行业映射靠手工维护，未收录代码无对比；ADR 与新上市标的可能缺映射。
 
 ## 7. Phase 3 — 财务安全层（防归零）
 

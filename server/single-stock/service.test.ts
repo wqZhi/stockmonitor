@@ -40,12 +40,14 @@ test('loads only a watchlisted SINGLE_STOCK and exposes observation-only DTO', a
     () => new Date('2026-07-23T21:00:00Z'),
   )
   const result = await service.get('AAPL')
-  assert.deepEqual(requestedSymbols, ['AAPL', 'SPY'])
+  assert.deepEqual(requestedSymbols, ['AAPL', 'SPY', 'XLK'], '个股需连同其行业 ETF 一起取，才能做回撤分解')
   assert.equal(result.capabilityCoverage, 'PARTIAL')
   assert.equal(result.ruleValidationStatus, 'UNVALIDATED')
   assert.equal(result.provider.label, 'Alpaca 完整 SIP')
   assert.equal(result.provider.cadence, 'daily')
-  assert.deepEqual(result.missingCapabilities, ['SECTOR_BENCHMARK', 'FUNDAMENTALS_AND_VALUATION', 'EARNINGS_EXPECTATIONS', 'COMPANY_NEWS_AND_EVENTS'])
+  assert.deepEqual(result.missingCapabilities, ['SECTOR_BENCHMARK', 'FUNDAMENTALS_AND_VALUATION', 'EARNINGS_EXPECTATIONS', 'COMPANY_NEWS_AND_EVENTS'],
+    '回撤分解只是行业基准的一个维度，不得据此宣称该能力已具备')
+  assert.equal(result.drawdownDecomposition.sectorEtf, 'XLK')
   assert.ok(!/(direction|stage|votes|buy|sell|action|amount)/i.test(JSON.stringify(result)))
 })
 

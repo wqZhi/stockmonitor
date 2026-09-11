@@ -84,3 +84,48 @@ test('same-symbol failed refresh labels retained output historical while quote-o
   assert.match(quoteOnly, /有效交易日不足 21 个/)
   assert.doesNotMatch(quoteOnly, /0\.00%/)
 })
+
+const withDecomposition = (decomposition: unknown) => ({ ...data, drawdownDecomposition: decomposition } as unknown as SingleStockAnalysis)
+
+test('the drawdown panel shows stock, sector and market side by side', () => {
+  const html = render('advanced', { data: withDecomposition({
+    symbol: 'SNDK', sectorEtf: 'SMH', sectorLabel: '半导体',
+    stockDrawdownPct: -27.51, sectorDrawdownPct: -16.24, marketDrawdownPct: -2.58,
+    excessVsSectorPct: -11.27, sectorExcessVsMarketPct: -13.66,
+    classification: 'SECTOR_CYCLE', reason: '半导体整体比大盘多跌 13.66%，属板块级下跌',
+  }) })
+  assert.match(html, /回撤分解/)
+  assert.match(html, /板块级下跌/)
+  assert.match(html, /-27\.51%/, '个股回撤')
+  assert.match(html, /-16\.24%/, '行业回撤')
+  assert.match(html, /-2\.58%/, '大盘回撤')
+  assert.match(html, /SMH/)
+  assert.match(html, /未做 beta 调整/, '阈值为临时值这件事必须在界面上说明')
+})
+
+test('a company-specific drawdown is visually distinguished from a sector cycle', () => {
+  const stock = render('advanced', { data: withDecomposition({
+    symbol: 'TSLA', sectorEtf: 'XLY', sectorLabel: '可选消费',
+    stockDrawdownPct: -25.79, sectorDrawdownPct: -9.72, marketDrawdownPct: -2.58,
+    classification: 'STOCK_SPECIFIC', reason: '可选消费（XLY）未同步下跌，它却多跌 16.07%，属公司自身问题',
+  }) })
+  assert.match(stock, /drawdown-stock/)
+  assert.match(stock, /公司自身问题/)
+  assert.doesNotMatch(stock, /drawdown-sector/)
+})
+
+test('an unmapped symbol still reports its own drawdown without inventing a sector', () => {
+  const html = render('advanced', { data: withDecomposition({
+    symbol: 'ZZZZ', stockDrawdownPct: -40, marketDrawdownPct: -2.58,
+    classification: 'UNMAPPED', reason: '未收录行业归属，不做行业对比',
+  }) })
+  assert.match(html, /未收录行业归属/)
+  assert.match(html, /-40%/)
+  assert.match(html, /行业<\/dt><dd>—/, '行业一栏必须显示为缺失，不得填入数字')
+})
+
+test('a response without the decomposition field renders the rest of the analysis', () => {
+  const html = render('advanced', { data })
+  assert.doesNotMatch(html, /回撤分解/)
+  assert.match(html, /231\.59/, '缺少新字段不得导致整个分析不可用')
+})

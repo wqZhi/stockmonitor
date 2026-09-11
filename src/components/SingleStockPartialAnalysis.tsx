@@ -1,4 +1,4 @@
-import type { SingleStockAnalysis } from '../api/singleStockAnalysis'
+import type { SingleStockAnalysis, DrawdownDecomposition, DrawdownClassification } from '../api/singleStockAnalysis'
 import type { WatchlistItem } from '../api/watchlist'
 import type { SingleStockResearch } from '../api/singleStockResearch'
 import type { DashboardMode } from '../lib/preferences'
@@ -107,6 +107,48 @@ export function SingleStockPartialAnalysis(props: SingleStockPartialAnalysisProp
     )
   }
 
+
+const DRAWDOWN_COPY: Record<DrawdownClassification, { title: string; tone: string }> = {
+  SECTOR_CYCLE: { title: '板块级下跌', tone: 'sector' },
+  STOCK_SPECIFIC: { title: '公司自身问题', tone: 'stock' },
+  BROAD_MARKET: { title: '系统性回撤', tone: 'broad' },
+  NOT_IN_DRAWDOWN: { title: '未进入回撤区间', tone: 'none' },
+  UNMAPPED: { title: '未收录行业归属', tone: 'none' },
+  INSUFFICIENT_DATA: { title: '数据不足', tone: 'none' },
+}
+
+const pct = (value: number | undefined): string => value === undefined ? '—' : `${value > 0 ? '+' : ''}${value}%`
+
+/**
+ * The one comparison a price chart cannot make: is the sector down with it, or is it
+ * down alone? Shown for every watchlist symbol, because unlike the six voting sectors
+ * this is computed per stock rather than shared across the whole market.
+ */
+function DrawdownDecompositionPanel({ data }: { data: DrawdownDecomposition | undefined }) {
+  // Arrives over the network: an older server, or a response shape that predates this
+  // panel, must degrade to showing nothing rather than taking the whole analysis down.
+  const copy = data ? DRAWDOWN_COPY[data.classification] : undefined
+  if (!data || !copy) return null
+  return (
+    <section className={`single-stock-drawdown drawdown-${copy.tone}`} aria-labelledby="drawdown-title">
+      <header>
+        <h2 id="drawdown-title">回撤分解</h2>
+        <strong>{copy.title}</strong>
+      </header>
+      <p className="drawdown-reason">{data.reason}</p>
+      <dl className="drawdown-layers">
+        <div><dt>{data.symbol}</dt><dd>{pct(data.stockDrawdownPct)}</dd></div>
+        <div>
+          <dt>{data.sectorLabel ?? '行业'}{data.sectorEtf ? `（${data.sectorEtf}）` : ''}</dt>
+          <dd>{pct(data.sectorDrawdownPct)}</dd>
+        </div>
+        <div><dt>大盘（SPY）</dt><dd>{pct(data.marketDrawdownPct)}</dd></div>
+      </dl>
+      <p className="drawdown-note">距 52 周高点的跌幅。分类阈值为临时值，未做 beta 调整，仅用于描述而非交易触发。</p>
+    </section>
+  )
+}
+
   return (
     <section className="single-stock-analysis" aria-labelledby="single-stock-title" aria-busy={loading}>
       <header>
@@ -120,6 +162,7 @@ export function SingleStockPartialAnalysis(props: SingleStockPartialAnalysisProp
       {data ? <>
         {(isHistorical || data.freshness.status === 'STALE') && <div className="single-stock-history" role="status">历史观察 · 数据已过期，请结合数据时点阅读。</div>}
         <ObservationMetrics data={data} compact={mode === 'quick'} />
+        <DrawdownDecompositionPanel data={data.drawdownDecomposition} />
         {mode === 'advanced' ? <CompanyReference data={data} /> : null}
         <div className="single-stock-provenance">
           <div><span>数据来源</span><strong>{data.provider.label}</strong></div>

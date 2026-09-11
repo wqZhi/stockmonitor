@@ -3,6 +3,8 @@ import type { SqliteWatchlistRepository } from '../db/watchlist-repository.ts'
 import type { BarsBySymbol, ProviderResult } from '../providers/types.ts'
 import { normalizeMarketSymbol } from '../../src/types.ts'
 import { buildSingleStockAnalysis, expectedLatestNyseDailyDate } from './analysis.ts'
+import { decomposeDrawdown } from '../market/drawdown-decomposition.ts'
+import { sectorEtfFor } from '../config/sectorMap.ts'
 
 export type SingleStockAnalysisErrorCode = 'INVALID_SYMBOL' | 'NOT_FOUND' | 'UNSUPPORTED_ASSET' | 'PROVIDER_UNAVAILABLE'
 
@@ -33,9 +35,13 @@ export class SingleStockAnalysisService {
     if (!profile) throw new SingleStockAnalysisError('NOT_FOUND', '该股票缺少已验证的元数据')
 
     const end = this.now()
-    const start = new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000)
+    // 430 days covers the 252-session drawdown window used by the decomposition; the
+    // 21-session partial analysis only reads the tail, so the longer history is free.
+    const start = new Date(end.getTime() - 430 * 24 * 60 * 60 * 1000)
+    const sectorEtf = sectorEtfFor(symbol)
+    const requested = Object.freeze([symbol, 'SPY', ...(sectorEtf && sectorEtf !== symbol ? [sectorEtf] : [])])
     let result: ProviderResult<BarsBySymbol>
-    try { result = await this.loadBars(Object.freeze([symbol, 'SPY']), start, end) } catch {
+    try { result = await this.loadBars(requested, start, end) } catch {
       throw new SingleStockAnalysisError('PROVIDER_UNAVAILABLE', '单股行情暂不可用，请稍后重试')
     }
     if (!result.status.ok || !result.data) {
@@ -45,6 +51,7 @@ export class SingleStockAnalysisService {
     try { computed = buildSingleStockAnalysis(result.data[symbol] ?? [], result.data.SPY ?? [], end) } catch {
       throw new SingleStockAnalysisError('PROVIDER_UNAVAILABLE', '单股行情暂不可用，请稍后重试')
     }
+    const drawdownDecomposition = decomposeDrawdown(symbol, result.data)
     const freshness = buildFreshness(computed.marketDataAt, end)
     const common = Object.freeze({
       symbol,
@@ -57,6 +64,7 @@ export class SingleStockAnalysisService {
       freshness,
       profile: publicProfile(profile),
       missingCapabilities: MISSING_CAPABILITIES,
+      drawdownDecomposition,
     })
     return Object.freeze({ ...common, ...computed })
   }

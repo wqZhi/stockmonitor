@@ -6,6 +6,7 @@ import { deriveSignal } from '../../src/lib/signal.ts'
 import { CORE_ASSET_IDS, type CoreAssetId, type SectorId, type SectorVote } from '../../src/types.ts'
 import { loadEventCalendar } from '../config/eventCalendar.ts'
 import { loadRuleConfig, type RuleConfig } from '../config/rules.ts'
+import { sectorEtfSymbols } from '../config/sectorMap.ts'
 import { getSignalDatabase } from '../db/database.ts'
 import {
   countActionableSignals,
@@ -69,7 +70,10 @@ const LEVERAGE_BINDING: Record<LeverageSymbol, { underlying: CoreAssetId; target
   SOXL: { underlying: 'SMH', targetMultiple: 3 },
   SOXS: { underlying: 'SMH', targetMultiple: -3 },
 }
-const ALL_SYMBOLS = [...CORE_ASSETS, ...SUPPORT_ASSETS, ...LEVERAGE_ASSETS]
+// Sector ETFs power the drawdown decomposition for watchlist symbols. They ride the
+// same multi-symbol daily request, so adding them costs no extra round trip.
+const SECTOR_ETFS = sectorEtfSymbols()
+const ALL_SYMBOLS = [...new Set<string>([...CORE_ASSETS, ...SUPPORT_ASSETS, ...LEVERAGE_ASSETS, ...SECTOR_ETFS])]
 export interface AssetMetrics {
   symbol: CoreAssetId
   price: number

@@ -7,7 +7,35 @@ export type MissingSingleStockCapability =
   | 'EARNINGS_EXPECTATIONS'
   | 'COMPANY_NEWS_AND_EVENTS'
 
+export type DrawdownClassification =
+  | 'NOT_IN_DRAWDOWN'
+  | 'SECTOR_CYCLE'
+  | 'STOCK_SPECIFIC'
+  | 'BROAD_MARKET'
+  | 'UNMAPPED'
+  | 'INSUFFICIENT_DATA'
+
+/**
+ * Stock / sector / market drawdown side by side. Answers whether the whole sector is
+ * down with it or it is down alone — the one distinction a price chart cannot make.
+ * This is one dimension of a sector benchmark, not the whole thing: SECTOR_BENCHMARK
+ * stays in `missingCapabilities` because valuation and fundamentals are still absent.
+ */
+export interface DrawdownDecomposition {
+  readonly symbol: string
+  readonly sectorEtf?: string
+  readonly sectorLabel?: string
+  readonly stockDrawdownPct?: number
+  readonly sectorDrawdownPct?: number
+  readonly marketDrawdownPct?: number
+  readonly excessVsSectorPct?: number
+  readonly sectorExcessVsMarketPct?: number
+  readonly classification: DrawdownClassification
+  readonly reason: string
+}
+
 interface SingleStockAnalysisBase {
+  readonly drawdownDecomposition: DrawdownDecomposition
   readonly symbol: MarketSymbol
   readonly displayName: string
   readonly assetType: 'SINGLE_STOCK'
