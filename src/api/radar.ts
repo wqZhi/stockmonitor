@@ -1,5 +1,61 @@
+export type RadarHorizonDto = '5D' | '20D' | '60D' | '120D'
+
+export interface RadarCohortStatsDto {
+  readonly count: number
+  readonly medianReturnPct: number | null
+  readonly medianExcessVsPoolPct: number | null
+  readonly hitRateVsPool: number | null
+  readonly rightTailCount: number
+  readonly worstReturnPct: number | null
+  readonly medianMaxReturnPct: number | null
+  readonly medianMinReturnPct: number | null
+}
+
+export interface RadarHorizonScorecardDto {
+  readonly horizon: RadarHorizonDto
+  readonly settledRows: number
+  readonly settledSessions: number
+  /** The honest sample unit: sessions folded by horizon length. */
+  readonly independentPeriods: number
+  readonly sufficient: boolean
+  readonly displayed: RadarCohortStatsDto
+  readonly pool: RadarCohortStatsDto
+  readonly poolMedianVsSpyPct: number | null
+}
+
+export interface RadarDiscoveryScorecardDto {
+  readonly ruleVersion: string
+  readonly displayedRankLimit: number
+  readonly horizons: readonly RadarHorizonScorecardDto[]
+  readonly pendingRows: number
+  readonly unresolvableRows: number
+}
+
+export interface RadarCaptureScorecardDto {
+  readonly closed: number
+  readonly open: number
+  readonly priced: number
+  readonly unpriced: number
+  readonly medianReturnPct: number | null
+  readonly hitRateVsList: number | null
+  readonly medianExcessVsListPct: number | null
+  readonly bestReturnPct: number | null
+  readonly worstReturnPct: number | null
+  readonly sufficient: boolean
+}
+
+export interface RadarScorecardDto {
+  readonly discovery: RadarDiscoveryScorecardDto
+  readonly capture: RadarCaptureScorecardDto
+  readonly captureHorizon: RadarHorizonDto
+  /** Below this many non-overlapping periods no edge claim is made. */
+  readonly minimumIndependentPeriods: number
+}
+
 export interface RadarCandidateDto {
   readonly symbol: string
+  /** Issuer name; null for sessions recorded before it was stored. */
+  readonly companyName: string | null
   readonly rank: number
   readonly momentum12_1: number
   readonly return63: number
@@ -12,6 +68,18 @@ export interface RadarCandidateDto {
   readonly sessionsOnList: number
   /** Rank on the previous recorded session; null means it entered today. */
   readonly previousRank: number | null
+}
+
+export interface RadarCandidateHistoryPointDto {
+  readonly sessionDate: string
+  readonly rank: number
+  readonly closePrice: number
+}
+
+export interface RadarCandidateDetailDto {
+  readonly candidate: RadarCandidateDto
+  /** Every session this symbol has appeared on, oldest first. */
+  readonly history: readonly RadarCandidateHistoryPointDto[]
 }
 
 export interface RadarCandidateListDto {
@@ -31,6 +99,8 @@ export interface RadarCandidateListDto {
   readonly forwardSessions: number
   /** Hidden from this reader's list; still ranked and still in the forward sample. */
   readonly ignoredSymbols: readonly string[]
+  /** Null until the outcome ledger has anything settled at all. */
+  readonly scorecard: RadarScorecardDto | null
   readonly researchBoundary: string
 }
 
@@ -172,6 +242,12 @@ export function unignoreRadarSymbol(symbol: string, fetcher: typeof fetch = fetc
     `/api/radar/candidates/ignored/${encodeURIComponent(symbol)}`,
     { method: 'DELETE' },
     fetcher,
+  )
+}
+
+export function requestRadarCandidateDetail(symbol: string, fetcher: typeof fetch = fetch) {
+  return requestJson<RadarCandidateDetailDto>(
+    `/api/radar/candidates/detail/${encodeURIComponent(symbol)}`, {}, fetcher,
   )
 }
 

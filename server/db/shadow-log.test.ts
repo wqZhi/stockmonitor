@@ -4,7 +4,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
-import { RADAR_IGNORED_SYMBOL_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v25-radar-ignored-symbols.ts'
+import { RADAR_SYMBOL_NAME_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v29-radar-symbol-names.ts'
 import {
   getLatestCompletedSchedulerShadowState,
   getLatestShadowState,

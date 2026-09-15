@@ -213,6 +213,13 @@ function CommitmentForm({ draft, latestSessionDate, submitting, submitError, sub
               onChange={(event) => setDropPct(event.target.value)} required />
           </label>
         )}
+        {protocol === 'SWING' && exitKind === 'NONE' && (
+          <p className="radar-commitment-exit-conflict" role="status">
+            <strong>波段协议 + 不设价格出场 = 没有出场机制。</strong>
+            波段的期限是几周到几个月，而「只按论点复核」意味着在两次复核之间，
+            无论跌多少都没有任何规则会提醒你。这不被禁止，但它不是波段纪律。
+          </p>
+        )}
         {exitKind === 'BELOW_SMA' && (
           <>
             <label>均线日数
@@ -325,16 +332,20 @@ function CommitmentRow({ commitment, onAppendEvent }: {
 /**
  * States what the daily check actually found.
  *
- * "从未运行过" and "未触发" must never render the same. A holding whose price history
- * was missing is unguarded, and the card is the only place that can say so.
+ * Branches on the rule before the check, because a `NONE` rule cannot fire and so
+ * "未触发" is vacuous for it — yet it reads as "checked, nothing wrong". A position with
+ * no price exit was rendering that reassurance while being down 12%, which is the exact
+ * silent-comfort failure the check table exists to prevent.
+ *
+ * "从未运行过" and "未触发" must likewise never render the same. A holding whose price
+ * history was missing is unguarded, and the card is the only place that can say so.
  */
 export function checkLabel(commitment: RadarCommitmentDto): string {
-  const check = commitment.latestCheck
-  if (!check) {
-    return commitment.exitRule.kind === 'NONE'
-      ? '未设价格出场规则，无需每日检查'
-      : '⚠ 每日检查从未运行过——出场规则当前没有在看着'
+  if (commitment.exitRule.kind === 'NONE') {
+    return '没有价格出场规则——不做价格检查，只靠你按期复核论点'
   }
+  const check = commitment.latestCheck
+  if (!check) return '⚠ 每日检查从未运行过——出场规则当前没有在看着'
   switch (check.status) {
     case 'TRIGGERED': return `${check.sessionDate} · 已触发：${check.reason}`
     case 'NOT_TRIGGERED': return `${check.sessionDate} · 未触发`

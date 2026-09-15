@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import type { RadarCandidateDto, RadarCandidateListDto } from '../../api/radar'
 
@@ -14,6 +14,10 @@ export interface RadarCandidateListProps {
   readonly onOpenFullAnalysis: (symbol: string) => void
   readonly ignoredSymbols: readonly string[]
   readonly onIgnore: (symbol: string) => void
+  readonly selectedSymbol?: string
+  readonly onSelect: (symbol: string) => void
+  /** Rendered in the right pane; supplied by the caller so this file stays presentational. */
+  readonly detailPane?: ReactNode
 }
 
 const EXCLUSION_LABELS: Readonly<Record<string, string>> = {
@@ -123,6 +127,13 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
         ）→ {snapshot.scoredSize} 只可评分
       </p>
 
+      <nav className="radar-lane-tabs" aria-label="机会线">
+        <button type="button" aria-pressed>近期机会</button>
+        <button type="button" disabled title="需要行业数据与估值锚，均未接入">
+          长期大机会 · 未实现
+        </button>
+      </nav>
+
       <nav className="radar-candidate-filters" aria-label="候选筛选">
         <button type="button" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>全部</button>
         <button type="button" aria-pressed={filter === 'NEW'} onClick={() => setFilter('NEW')}>新入榜 {newCount}</button>
@@ -143,14 +154,28 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
           <span>换一个筛选，或者今天确实没有新进入/上升的标的。</span>
         </div>
       ) : (
+        <div className="radar-candidate-split">
         <ul className="radar-candidate-list">
           {visible.map((candidate) => (
-            <li key={candidate.symbol} className="radar-candidate-row">
-              <span className="radar-candidate-rank">{candidate.rank}</span>
-              <div className="radar-candidate-identity">
-                <strong>{candidate.symbol}</strong>
-                <span>{rankMoveLabel(candidate)} · 入榜 {candidate.sessionsOnList} 个交易日</span>
-              </div>
+            <li
+              key={candidate.symbol}
+              className={`radar-candidate-row${candidate.symbol === props.selectedSymbol ? ' is-selected' : ''}`}
+            >
+              <button
+                type="button"
+                className="radar-candidate-select"
+                aria-pressed={candidate.symbol === props.selectedSymbol}
+                onClick={() => props.onSelect(candidate.symbol)}
+              >
+                <span className="radar-candidate-rank">{candidate.rank}</span>
+                <span className="radar-candidate-identity">
+                  <strong>{candidate.symbol}</strong>
+                  {/* 名称缺失就不渲染这一行：代码本身是身份，没人会以为名字被「量」过，
+                      而 25 行都写「名称未记录」只是噪声。 */}
+                  {candidate.companyName && <small>{candidate.companyName}</small>}
+                  <small>{rankMoveLabel(candidate)} · 入榜 {candidate.sessionsOnList} 个交易日</small>
+                </span>
+              </button>
               <dl className="radar-candidate-metrics">
                 <div><dt>12-1 动量</dt><dd>{percent(candidate.momentum12_1)}</dd></div>
                 <div className={candidate.return63 < 0 ? 'is-fading' : undefined}>
@@ -173,9 +198,15 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
             </li>
           ))}
         </ul>
+        {props.detailPane}
+        </div>
       )}
 
       <p className="radar-candidate-boundary">{props.data?.researchBoundary}</p>
+      <p className="radar-candidate-boundary">
+        本页给出的是<strong>值得研究</strong>的候选，不是值得投入资金的结论。
+        「买谁」在这里，「为什么」在全面分析，「买多少、怎么分批」在个性化决策。
+      </p>
     </section>
   )
 }

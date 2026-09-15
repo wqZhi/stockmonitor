@@ -106,3 +106,21 @@ test('每条候选带上当日收盘价，供承诺表单预填进场价', async
   const result = await createRankingRunner({ listAssets: async () => [asset('MU')], getBars, now: () => NOW }).run()
   assert.ok((result.candidates[0]?.closePrice ?? 0) > 0)
 })
+
+test('名称覆盖整个合格宇宙，不只是今天通过门禁的——名字属于符号', async () => {
+  // FLAT 会被门禁剔除，但它的名称仍应被记下来：已落库的场次可能还在展示它
+  const flat = Array.from({ length: 300 }, (_, index) => ({
+    timestamp: new Date(Date.parse('2025-07-01T20:00:00.000Z') + index * 86_400_000).toISOString(),
+    open: 100, high: 100, low: 100, close: 100, volume: 2_000_000,
+  }))
+  const { getBars } = provider({ MU: grinder(), FLAT: flat })
+  const result = await createRankingRunner({
+    listAssets: async () => [asset('MU', 'Micron Technology, Inc.'), asset('FLAT', 'Flatline Corp')],
+    getBars, now: () => NOW,
+  }).run()
+
+  assert.deepEqual(result.candidates.map((candidate) => candidate.symbol), ['MU'])
+  assert.deepEqual([...result.companyNames].sort(),
+    [['FLAT', 'Flatline Corp'], ['MU', 'Micron Technology, Inc.']],
+    '被门禁剔除的标的也要有名字——已记录的场次仍在展示它')
+})

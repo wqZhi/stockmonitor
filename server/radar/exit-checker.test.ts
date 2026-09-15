@@ -170,3 +170,18 @@ test('检查记录用美东交易日与请求时刻，不用本地日期', async
   assert.equal(summary.sessionDate, '2026-09-11')
   assert.equal((checks[0] as { sessionDate: string }).sessionDate, '2026-09-11')
 })
+
+test('检查跑成时记下当日收盘价；跑不成时不记——过期价会让无人看管的仓位看起来被量过', async () => {
+  const { store, checks } = makeStore([commitment({ exitRule: { kind: 'HARD_STOP_PCT', dropPct: 90 } })])
+  await createExitChecker({
+    store, now: () => NOW, getBars: provide(barsFor([100, 101, 103])),
+  }).run()
+  assert.equal((checks[0] as { closePrice?: number }).closePrice, 103, '用最新一根的收盘')
+
+  const failing: GetBars = async () => ({
+    status: { id: 'alpaca', label: 'Alpaca', ok: false, cadence: 'delayed-15m', message: '取数失败' },
+  }) as ProviderResult<BarsBySymbol>
+  const blind = makeStore([commitment()])
+  await createExitChecker({ store: blind.store, now: () => NOW, getBars: failing }).run()
+  assert.equal((blind.checks[0] as { closePrice?: number }).closePrice, undefined)
+})

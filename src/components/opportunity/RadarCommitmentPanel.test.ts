@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -149,15 +150,24 @@ test('检查正常跑过时显示交易日与结论', () => {
   assert.match(render(), /2026-09-11 · 未触发/)
 })
 
-test('未设价格出场的承诺标为无需检查，不显示成缺少保护', () => {
-  const markup = render({ commitments: [{ ...commitment, exitRule: { kind: 'NONE' }, latestCheck: null }] })
-  assert.match(markup, /未设价格出场规则，无需每日检查/)
+test('NONE 规则永远不显示「未触发」——它不可能触发，那句话会读成「检查过了没事」', () => {
+  const noPriceExit = { ...commitment, exitRule: { kind: 'NONE' } as const }
+  // 无论检查跑没跑、结果如何，文案都必须说清它没有价格保护
+  for (const latestCheck of [
+    null,
+    { sessionDate: '2026-09-14', status: 'NOT_TRIGGERED' as const, reason: '只按论点复核', evaluatedAt: '2026-09-14T20:30:00.000Z' },
+  ]) {
+    const markup = render({ commitments: [{ ...noPriceExit, latestCheck }] })
+    assert.match(markup, /没有价格出场规则/)
+    assert.doesNotMatch(markup, /· 未触发/,
+      '一个没有任何价格保护的仓位不能被显示成「已检查、未触发」')
+  }
 })
 
 test('最近检查文案区分四种情形', () => {
   const base = { ...commitment }
   assert.match(checkLabel({ ...base, latestCheck: null }), /从未运行过/)
-  assert.match(checkLabel({ ...base, exitRule: { kind: 'NONE' }, latestCheck: null }), /无需每日检查/)
+  assert.match(checkLabel({ ...base, exitRule: { kind: 'NONE' }, latestCheck: null }), /没有价格出场规则/)
   assert.match(checkLabel({ ...base, latestCheck: { sessionDate: '2026-09-11', status: 'TRIGGERED', reason: '跌破认赔线', evaluatedAt: '2026-09-11T20:30:00.000Z' } }), /已触发：跌破认赔线/)
   assert.match(checkLabel({ ...base, latestCheck: { sessionDate: '2026-09-11', status: 'INSUFFICIENT_DATA', reason: '缺少日线', evaluatedAt: '2026-09-11T20:30:00.000Z' } }), /检查未能完成：缺少日线/)
 })
@@ -179,4 +189,12 @@ test('持仓状态排在表单之前——每次打开都要看的东西在上�
   const markup = render({ commitments: [] })
   assert.ok(markup.indexOf('当前没有持仓中的承诺') < markup.indexOf('记录一条承诺'),
     '空状态与持仓列表必须先于表单出现')
+})
+
+test('波段协议配「不设价格出场」时说明后果——不拦，但不能默默接受', () => {
+  // SSR 拿不到交互后的 state，所以这里固化文案存在且措辞是陈述后果而非禁止
+  const source = readFileSync(new URL('./RadarCommitmentPanel.tsx', import.meta.url), 'utf8')
+  assert.match(source, /波段协议 \+ 不设价格出场 = 没有出场机制/)
+  assert.match(source, /这不被禁止/, '系统不替用户决定规则，只说清后果')
+  assert.match(source, /protocol === 'SWING' && exitKind === 'NONE'/)
 })

@@ -15,6 +15,10 @@ import { applyRadarCommitmentMigration } from './migrations/v22-radar-commitment
 import { applyRadarCommitmentCheckMigration } from './migrations/v23-radar-commitment-checks.ts'
 import { applyRadarRankingMigration } from './migrations/v24-radar-rankings.ts'
 import { applyRadarIgnoredSymbolMigration } from './migrations/v25-radar-ignored-symbols.ts'
+import { applyRadarCandidateOutcomeMigration } from './migrations/v26-radar-candidate-outcomes.ts'
+import { applyRadarCheckCloseMigration } from './migrations/v27-radar-check-close.ts'
+import { applyRadarCompanyNameMigration } from './migrations/v28-radar-company-name.ts'
+import { applyRadarSymbolNameMigration } from './migrations/v29-radar-symbol-names.ts'
 
 const DEFAULT_DB_PATH = fileURLToPath(new URL('../../data/signals.sqlite', import.meta.url))
 
@@ -444,6 +448,10 @@ export function migrateDatabase(db: DatabaseSync): void {
     applyRadarCommitmentCheckMigration(db)
     applyRadarRankingMigration(db)
     applyRadarIgnoredSymbolMigration(db)
+    applyRadarCandidateOutcomeMigration(db)
+    applyRadarCheckCloseMigration(db)
+    applyRadarCompanyNameMigration(db)
+    applyRadarSymbolNameMigration(db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

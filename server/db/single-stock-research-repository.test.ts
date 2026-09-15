@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
-import { RADAR_IGNORED_SYMBOL_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v25-radar-ignored-symbols.ts'
+import { RADAR_SYMBOL_NAME_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v29-radar-symbol-names.ts'
 import { SqliteSingleStockResearchRepository } from './single-stock-research-repository.ts'
 
 const observation = Object.freeze({

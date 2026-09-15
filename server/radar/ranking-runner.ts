@@ -32,6 +32,18 @@ export type GetBars = (
   end: Date,
 ) => Promise<ProviderResult<BarsBySymbol>>
 
+export interface RankingRunResult extends Omit<RadarRankingRunInput, 'completedAt'> {
+  /**
+   * Every eligible symbol's name, not only the scored survivors.
+   *
+   * A name belongs to the symbol regardless of whether it passed today's gates. Keying
+   * the refresh to survivors left MU nameless: it was recorded at rank 3 in the morning
+   * and had slipped below the 50-day average by the next run, so the later pass never
+   * saw it — while the recorded list still displayed it.
+   */
+  readonly companyNames: readonly (readonly [string, string])[]
+}
+
 export interface RankingRunnerOptions {
   readonly listAssets: () => Promise<readonly RankingUniverseAsset[]>
   readonly getBars: GetBars
@@ -55,15 +67,16 @@ export function createRankingRunner(options: RankingRunnerOptions) {
   const now = options.now ?? (() => new Date())
 
   return {
-    async run(): Promise<Omit<RadarRankingRunInput, 'completedAt'>> {
+    async run(): Promise<RankingRunResult> {
       const instant = now()
       const end = new Date(instant.getTime() - DELAYED_SIP_MARGIN_MILLISECONDS)
 
       const assets = await options.listAssets()
-      const universe = assets
+      const eligible = assets
         .filter((asset) => asset.tradable && LISTED_EXCHANGES.has(asset.exchange)
           && !FUND_NAME.test(asset.name) && /^[A-Z]{1,5}$/.test(asset.symbol))
-        .map((asset) => asset.symbol)
+      const universe = eligible.map((asset) => asset.symbol)
+      const names = new Map(eligible.map((asset) => [asset.symbol, asset.name]))
       if (universe.length === 0) {
         throw new RankingRunError('UNIVERSE_UNAVAILABLE', '资产名单为空，无法机械生成候选池')
       }
@@ -103,7 +116,11 @@ export function createRankingRunner(options: RankingRunnerOptions) {
         candidates: result.scored.map((candidate) => ({
           ...candidate,
           closePrice: (history[candidate.symbol] ?? []).at(-1)?.close ?? 0,
+          companyName: names.get(candidate.symbol) ?? null,
         })).filter((candidate) => candidate.closePrice > 0),
+        companyNames: eligible
+          .filter((asset) => asset.name.trim().length > 0)
+          .map((asset) => [asset.symbol, asset.name] as const),
       }
     },
   }

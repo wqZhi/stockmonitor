@@ -157,3 +157,21 @@ test('检查记录拒绝空原因与非法状态——不允许记一条没说�
   }), /session date/)
   assert.equal(db.prepare('SELECT count(*) AS n FROM radar_commitment_checks').get()?.n, 0)
 })
+
+test('检查记录带回收盘价，缺价时为 null 而不是 0', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  recordCommitmentCheck(db, {
+    commitmentId: base.id, sessionDate: '2026-09-14', status: 'INSUFFICIENT_DATA',
+    reason: '没有日线', ruleKind: 'BELOW_SMA', evaluatedAt: '2026-09-14T20:20:00.000Z',
+  })
+  assert.equal(listCommitments(db)[0].latestCheck?.closePrice, null,
+    '跑不成的检查没有价格，0 会被当成真实报价')
+
+  recordCommitmentCheck(db, {
+    commitmentId: base.id, sessionDate: '2026-09-15', status: 'NOT_TRIGGERED',
+    reason: '未触发', ruleKind: 'BELOW_SMA', evaluatedAt: '2026-09-15T20:20:00.000Z',
+    closePrice: 1551.99,
+  })
+  assert.equal(listCommitments(db)[0].latestCheck?.closePrice, 1551.99)
+})

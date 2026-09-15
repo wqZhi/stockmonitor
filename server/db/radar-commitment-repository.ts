@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { parseExitRule, type ExitRule } from '../radar/exit-rules.ts'
+import { requireIsoInstant, requireSessionDate, requireText } from './field-validators.ts'
 
 export type RadarProtocol = 'SWING' | 'LONG'
 export type RadarCommitmentEventKind = 'REVIEW' | 'EXIT_RULE_TRIGGERED' | 'CLOSED'
@@ -45,6 +46,8 @@ export interface RecordCommitmentCheckInput {
   readonly reason: string
   readonly ruleKind: ExitRule['kind']
   readonly evaluatedAt: string
+  /** Close the check evaluated against; absent when no bars could be read. */
+  readonly closePrice?: number
 }
 
 export interface CommitmentCheck {
@@ -52,6 +55,7 @@ export interface CommitmentCheck {
   readonly status: CommitmentCheckStatus
   readonly reason: string
   readonly evaluatedAt: string
+  readonly closePrice: number | null
 }
 
 export interface RadarCommitmentEvent {
@@ -89,29 +93,6 @@ export interface RadarCommitment {
   readonly status: 'OPEN' | 'CLOSED'
   readonly nextReviewDate: string
   readonly reviewOverdueDays: number
-}
-
-const TEXT_LIMIT = 4000
-
-function requireText(value: string, field: string, limit = TEXT_LIMIT): string {
-  const trimmed = value?.trim() ?? ''
-  if (trimmed.length === 0) throw new Error(`${field} is required`)
-  if (trimmed.length > limit) throw new Error(`${field} must be at most ${limit} characters`)
-  return trimmed
-}
-
-function requireIsoInstant(value: string, field: string): string {
-  if (typeof value !== 'string' || !value.endsWith('Z') || Number.isNaN(Date.parse(value))) {
-    throw new Error(`${field} must be an ISO instant ending in Z`)
-  }
-  return value
-}
-
-function requireSessionDate(value: string, field: string): string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
-    throw new Error(`${field} must be a YYYY-MM-DD session date`)
-  }
-  return value
 }
 
 /**
@@ -180,12 +161,13 @@ export function appendCommitmentEvent(db: DatabaseSync, input: AppendCommitmentE
 export function recordCommitmentCheck(db: DatabaseSync, input: RecordCommitmentCheckInput): void {
   db.prepare(`
     INSERT INTO radar_commitment_checks (
-      commitment_id, session_date, status, reason, rule_kind, evaluated_at
-    ) VALUES (?, ?, ?, ?, ?, ?)
+      commitment_id, session_date, status, reason, rule_kind, evaluated_at, close_price
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.commitmentId, requireSessionDate(input.sessionDate, 'sessionDate'), input.status,
     requireText(input.reason, 'reason', 1000), input.ruleKind,
     requireIsoInstant(input.evaluatedAt, 'evaluatedAt'),
+    input.closePrice === undefined ? null : input.closePrice,
   )
 }
 
@@ -216,7 +198,7 @@ export function listCommitments(
 
   const checkRows = db.prepare(`
     SELECT commitment_id AS commitmentId, session_date AS sessionDate, status, reason,
-      evaluated_at AS evaluatedAt
+      evaluated_at AS evaluatedAt, close_price AS closePrice
     FROM radar_commitment_checks ORDER BY evaluated_at DESC, id DESC
   `).all() as unknown as readonly (CommitmentCheck & { readonly commitmentId: string })[]
   const latestChecks = new Map<string, CommitmentCheck>()

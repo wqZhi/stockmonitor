@@ -23,7 +23,7 @@
 
 ```bash
 npm run dev          # 唯一日常入口：Web + API + Shadow worker + 健康检查 + 机会雷达 worker（ENABLE_OPPORTUNITY_RADAR=true 时）
-npm test             # 1016 tests（截至 2026-09-11）
+npm test             # 1077 tests（截至 2026-09-15）
 npm run build        # tsc -b && vite build
 npx tsc --noEmit     # 类型检查
 ```
@@ -32,11 +32,25 @@ npx tsc --noEmit     # 类型检查
 > 不加引号时 shell 把 `**` 当成 `*`，只匹配一层目录，`src/components/opportunity/`、
 > `src/features/wheel/`、`server/db/migrations/` 下的 11 个测试文件会静默不执行。
 
+> **改 `server/api-plugin.ts` 必须重启 `npm run dev`。** Vite 的 middleware 在
+> `configureServer` 里一次性注册，HMR 不会重新注册——新端点会以 404 出现，而函数本身
+> 完全正确，很容易误判成路由写错。
+
 排错：`npm run dev:web` / `shadow:worker` / `opportunity:worker` / `health:shadow` / `opportunity:soak`
 
-`npm run radar:rank`：跑一次 rank-v1 机械筛选并落库（`--dry-run` 只打印不写）。
+`npm run radar:rank`：跑一次 rank-v1 机械筛选并落库（`--dry-run` 只打印不写），
+同时开新的前向待结算并结算到期批次。名单每天必须落库——「首次入榜」「名次变化」
+算不出来只能记下来，而这也是 rank-v1 唯一的前向样本来源（回测拿不到：退市名已从
+provider 的资产宇宙里整条擦除）。
 `npm run radar:check`：承诺账本出场规则每日检查。退出码 3 = 有承诺因缺行情未能检查，
 **数据不足不记为「未触发」**。两者都由 `npm run dev` 在收盘后自动各跑一次。
+
+**成绩单的样本单位是「独立周期」，不是行数。** 同一交易日结算的两百条跟着同一波市场
+动，只算一次观察；`independentPeriods = 交易日数 ÷ 区间长度`，不足
+`MINIMUM_INDEPENDENT_PERIODS`（20，明确是拍的判断）时不对优势下结论。
+**主基准是同期全池中位数，不是 SPY**——高 beta 上「跑赢 SPY」主要反映 beta。
+「前 25 vs 全池」量排序，「全池 vs SPY」量门禁。用户自己的基准是「当天等权买下整张名单」。
+**零样本一律显示破折号,不显示 0%**：后者会被读成量过且失败。
 
 **两个 radar CLI 不读 `OPPORTUNITY_DB_PATH`**（那是已停的 SEC/趋势两条线的库）。
 承诺、名单与 API 必须同库，否则 worker 检查的是空库而页面看着正常。有测试钉住。

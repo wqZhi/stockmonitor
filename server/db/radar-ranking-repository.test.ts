@@ -4,7 +4,8 @@ import test from 'node:test'
 import { openSignalDatabase } from './database.ts'
 import {
   countRankingSessions, ignoreSymbol, latestRankingSnapshot, listIgnoredSymbols,
-  recordRankingRun, unignoreSymbol,
+  listPendingCohorts, openMissingCandidateOutcomes, recordRankingRun, symbolNames,
+  unignoreSymbol, upsertSymbolNames,
 } from './radar-ranking-repository.ts'
 
 const candidate = (symbol: string, score: number) => ({
@@ -112,4 +113,48 @@ test('忽略不影响排名与前向样本——它只是本读者的视图', ()
   assert.deepEqual(latestRankingSnapshot(db)?.candidates.map((row) => row.symbol), ['MU', 'SNDK'],
     '被忽略的标的仍然在名单里，隐藏发生在展示层')
   assert.equal(countRankingSessions(db), 1)
+})
+
+test('自检补齐：有名单但没开待结算的场次会被补上，且不重复开', () => {
+  const db = openSignalDatabase(':memory:')
+  recordRankingRun(db, run('2026-09-11', ['MU', 'SNDK']))
+  recordRankingRun(db, run('2026-09-14', ['SNDK', 'TSM']))
+  assert.equal(db.prepare('SELECT count(*) AS n FROM radar_candidate_outcomes').get()?.n, 0)
+
+  const opened = openMissingCandidateOutcomes(db, '2026-09-15T20:20:00.000Z')
+  assert.equal(opened, 16, '2 场 × 2 只 × 4 个 horizon')
+  assert.equal(openMissingCandidateOutcomes(db, '2026-09-15T20:21:00.000Z'), 0,
+    '已经开过的场次不重复开')
+})
+
+test('待结算按场次+horizon 分批列出，最早的场次在前', () => {
+  const db = openSignalDatabase(':memory:')
+  recordRankingRun(db, run('2026-09-14', ['SNDK']))
+  recordRankingRun(db, run('2026-09-11', ['MU']))
+  openMissingCandidateOutcomes(db, '2026-09-15T20:20:00.000Z')
+
+  const cohorts = listPendingCohorts(db)
+  assert.equal(cohorts.length, 8, '2 场 × 4 个 horizon')
+  assert.equal(cohorts[0]?.sessionDate, '2026-09-11', '先结算最早的场次')
+})
+
+test('名称查找表可覆盖——名字会变（CREE→WOLF），它不是历史事实', () => {
+  const db = openSignalDatabase(':memory:')
+  upsertSymbolNames(db, [['cree', 'Cree, Inc.']], '2026-01-01T00:00:00.000Z')
+  assert.deepEqual(symbolNames(db), { CREE: 'Cree, Inc.' })
+
+  upsertSymbolNames(db, [['CREE', 'Wolfspeed, Inc.']], '2026-09-15T00:00:00.000Z')
+  assert.deepEqual(symbolNames(db), { CREE: 'Wolfspeed, Inc.' }, '覆盖而不是追加第二行')
+
+  upsertSymbolNames(db, [['MU', '   ']], '2026-09-15T00:00:00.000Z')
+  assert.equal(symbolNames(db).MU, undefined, '空名称不写入')
+})
+
+test('已落库场次缺名称时退到当前查找表——那些行不可改写，否则名字永远是空的', () => {
+  const db = openSignalDatabase(':memory:')
+  recordRankingRun(db, run('2026-09-11', ['MU']))
+  assert.equal(latestRankingSnapshot(db)?.candidates[0]?.companyName, null)
+
+  upsertSymbolNames(db, [['MU', 'Micron Technology']], '2026-09-15T00:00:00.000Z')
+  assert.equal(latestRankingSnapshot(db)?.candidates[0]?.companyName, 'Micron Technology')
 })

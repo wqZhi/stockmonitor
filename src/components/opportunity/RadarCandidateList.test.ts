@@ -9,7 +9,7 @@ import {
 import type { RadarCandidateDto, RadarCandidateListDto } from '../../api/radar.ts'
 
 const candidate = (overrides: Partial<RadarCandidateDto> = {}): RadarCandidateDto => ({
-  symbol: 'MU', rank: 5, momentum12_1: 5.52, return63: -0.02, annualVolatility: 0.94,
+  symbol: 'MU', companyName: 'Micron Technology', rank: 5, momentum12_1: 5.52, return63: -0.02, annualVolatility: 0.94,
   distanceToSma: 0.05, returnExTopDays: 3.27, advUsd: 25_205_000_000, closePrice: 977.41,
   sessionsOnList: 3, previousRank: 11, ...overrides,
 })
@@ -23,6 +23,7 @@ const data = (candidates: readonly RadarCandidateDto[]): RadarCandidateListDto =
   },
   forwardSessions: 1,
   ignoredSymbols: [],
+  scorecard: null,
   researchBoundary: '这份名单由固定规则机械排序，无人工挑选。',
 })
 
@@ -30,7 +31,7 @@ const render = (overrides: Partial<RadarCandidateListProps> = {}) => renderToSta
   createElement(RadarCandidateList, {
     data: data([candidate()]), loading: false, onRefresh: () => undefined,
     onRecordCommitment: () => undefined, onOpenFullAnalysis: () => undefined,
-    ignoredSymbols: [], onIgnore: () => undefined, ...overrides,
+    ignoredSymbols: [], onIgnore: () => undefined, onSelect: () => undefined, ...overrides,
   }),
 )
 
@@ -43,12 +44,19 @@ test('漏斗写在名字上面——这是"可以忽略其余"的凭证', () => 
   assert.match(markup, /复权缺陷 6/)
 })
 
+/** 只取候选行区域：页面级免责声明允许出现「值得研究」，行内不允许任何解读。 */
+const rowsOnly = (markup: string) => {
+  const start = markup.indexOf('radar-candidate-list')
+  const end = markup.indexOf('radar-candidate-boundary')
+  return start < 0 ? '' : markup.slice(start, end < 0 ? undefined : end)
+}
+
 test('每行只有可核验的数字，没有解读文案', () => {
   const markup = render()
   assert.match(markup, /12-1 动量/)
   assert.match(markup, /距 50 日均线/)
-  assert.doesNotMatch(markup, /适合|建议|值得|追价|优先级/,
-    '解读会读成建议，而系统没有任何证据支持建议')
+  assert.doesNotMatch(rowsOnly(markup), /适合|建议|值得|追价|优先级/,
+    '行内解读会读成建议，而系统没有任何证据支持建议')
 })
 
 test('名次变化与入榜时长可见——静态分位看不出在变强还是褪色', () => {
@@ -59,7 +67,7 @@ test('名次变化与入榜时长可见——静态分位看不出在变强还�
 })
 
 test('从未跑过名单时明说，不显示成"今天没有候选"', () => {
-  const markup = render({ data: { snapshot: null, forwardSessions: 0, ignoredSymbols: [], researchBoundary: 'x' } })
+  const markup = render({ data: { snapshot: null, forwardSessions: 0, ignoredSymbols: [], scorecard: null, researchBoundary: 'x' } })
   assert.match(markup, /每日排名从未成功运行过/)
   assert.match(markup, /不能把「没有名单」理解成「今天没有符合规则的股票」/)
 })
@@ -99,6 +107,7 @@ test('从候选点「记录承诺」时把代码和收盘价带过去，但论�
     data: data([candidate()]), loading: false, onRefresh: () => undefined,
     onRecordCommitment: (row: RadarCandidateDto) => { received = row },
     onOpenFullAnalysis: () => undefined, ignoredSymbols: [], onIgnore: () => undefined,
+    onSelect: () => undefined,
   }))
   // SSR 不触发点击，这里只固化回调签名带的是整条候选（含 closePrice）
   assert.equal(received, undefined)
@@ -134,4 +143,33 @@ test('「季度仍在涨」是筛选而不是门禁——SNDK 这类仍在名单
     '默认视图不能把用户点名要抓的那类标的筛掉')
   assert.deepEqual(filterCandidates(rows, 'QUARTER_UP', []).map((row) => row.symbol), ['TXG'])
   assert.match(render({ data: data(rows) }), /季度仍在涨 1/)
+})
+
+test('公司名与选中态渲染出来——一列裸代码要求读者背 209 个四字母缩写', () => {
+  assert.match(render(), /Micron Technology/)
+  // 名称缺失时不渲染那一行：25 行都写「名称未记录」只是噪声，而代码本身就是身份
+  const nameless = render({ data: data([candidate({ companyName: null })]) })
+  assert.doesNotMatch(nameless, /名称未记录/)
+  assert.match(nameless, />MU</)
+  assert.match(rowsOnly(render()), /radar-candidate-select" aria-pressed="false"/)
+  assert.match(rowsOnly(render({ selectedSymbol: 'MU' })), /radar-candidate-select" aria-pressed="true"/)
+  assert.match(render({ selectedSymbol: 'MU' }), /is-selected/)
+})
+
+test('长期大机会这条线明确标为未实现，而不是留一个空 tab', () => {
+  const markup = render()
+  assert.match(markup, /长期大机会 · 未实现/)
+  assert.match(markup, /disabled=""/)
+})
+
+test('页面措辞停在「值得研究」，不写「值得投入资金」', () => {
+  const markup = render()
+  assert.match(markup, /值得研究<\/strong>的候选，不是值得投入资金的结论/)
+  assert.match(markup, /「买谁」在这里，「为什么」在全面分析/)
+})
+
+test('详情面板由调用方注入，列表本身保持展示层', () => {
+  const markup = render({ detailPane: createElement('p', null, '注入的详情') })
+  assert.match(markup, /注入的详情/)
+  assert.match(markup, /radar-candidate-split/)
 })

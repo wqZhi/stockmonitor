@@ -33,6 +33,7 @@ export interface ExitCheckStore {
     reason: string
     ruleKind: ExitRule['kind']
     evaluatedAt: string
+    closePrice?: number
   }>) => void | Promise<void>
   readonly appendTriggered: (input: Readonly<{
     commitmentId: string
@@ -91,6 +92,8 @@ export function createExitChecker(options: ExitCheckerOptions) {
           reason: result.reason,
           ruleKind: commitment.exitRule.kind,
           evaluatedAt,
+          // 检查跑不成时不写价格：记一个过期价会让无人看管的仓位看起来被量过
+          ...(result.status === 'INSUFFICIENT_DATA' ? {} : { closePrice: result.closePrice }),
         })
 
         if (result.status === 'TRIGGERED') {
@@ -127,8 +130,11 @@ export function createExitChecker(options: ExitCheckerOptions) {
 }
 
 type OneResult =
-  | { readonly status: 'TRIGGERED'; readonly reason: string; readonly sessionDate: string; readonly price: number }
-  | { readonly status: 'NOT_TRIGGERED'; readonly reason: string }
+  | {
+    readonly status: 'TRIGGERED'; readonly reason: string
+    readonly sessionDate: string; readonly price: number; readonly closePrice: number
+  }
+  | { readonly status: 'NOT_TRIGGERED'; readonly reason: string; readonly closePrice: number }
   | { readonly status: 'INSUFFICIENT_DATA'; readonly reason: string }
 
 async function evaluateOne(
@@ -178,13 +184,18 @@ async function evaluateOne(
     closes,
     entryIndex,
   })
+  const latestClose = closes[closes.length - 1] as number
   if (evaluation.status === 'TRIGGERED') {
     return {
       status: 'TRIGGERED',
       reason: evaluation.reason,
       sessionDate: sessions[evaluation.sessionIndex] ?? commitment.entrySessionDate,
       price: closes[evaluation.sessionIndex] ?? commitment.entryPrice,
+      closePrice: latestClose,
     }
+  }
+  if (evaluation.status === 'NOT_TRIGGERED') {
+    return { status: 'NOT_TRIGGERED', reason: evaluation.reason, closePrice: latestClose }
   }
   return { status: evaluation.status, reason: evaluation.reason }
 }

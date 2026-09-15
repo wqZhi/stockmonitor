@@ -2,9 +2,13 @@ import { pathToFileURL } from 'node:url'
 
 import { openSignalDatabase } from '../server/db/database.ts'
 import { RadarArgumentError, resolveRadarDatabasePath } from '../server/radar/database-path.ts'
-import { latestRankingSnapshot, recordRankingRun } from '../server/db/radar-ranking-repository.ts'
+import {
+  latestRankingSnapshot, openCandidateOutcomes, openMissingCandidateOutcomes, recordRankingRun,
+  upsertSymbolNames,
+} from '../server/db/radar-ranking-repository.ts'
 import { fetchJson } from '../server/providers/http.ts'
 import { AlpacaProvider } from '../server/providers/alpaca.ts'
+import { createOutcomeRunner } from '../server/radar/outcome-runner.ts'
 import {
   createRankingRunner, RankingRunError, type RankingUniverseAsset,
 } from '../server/radar/ranking-runner.ts'
@@ -81,13 +85,41 @@ export async function runRadarRank(argv: readonly string[] = process.argv.slice(
     }
 
     database = openSignalDatabase(databasePath)
-    const written = recordRankingRun(database, { ...result, completedAt: new Date().toISOString() })
-    if (!written) {
+    const completedAt = new Date().toISOString()
+    // 名称查找表每次都刷，且覆盖整个合格宇宙而不只是今天通过门禁的那些：
+    // 名字属于符号，与它今天有没有过门禁无关。
+    const names = upsertSymbolNames(database, result.companyNames, completedAt)
+    if (names > 0) console.log(`[radar-rank] 刷新 ${names} 个标的名称`)
+
+    const written = recordRankingRun(database, { ...result, completedAt })
+    if (written) {
+      // 对全部可评分标的开 PENDING，不只是展示的前 25：排序的价值只能拿它排的那个池子来量
+      const opened = openCandidateOutcomes(database, result.sessionDate,
+        result.candidates.map((candidate, index) => ({ symbol: candidate.symbol, rank: index + 1 })),
+        completedAt)
+      console.log(`[radar-rank] 已记录 ${result.candidates.length} 条候选 · 新开 ${opened} 条待结算`)
+    } else {
       console.log(`[radar-rank] ALREADY_RECORDED ${result.sessionDate}；同一交易日不写第二份名单`)
-      return 0
     }
-    console.log(`[radar-rank] 已记录 ${result.candidates.length} 条候选`)
-    printTable(latestRankingSnapshot(database)?.candidates ?? [])
+
+    // 自检补齐：有名单但没开待结算的场次（早于结算功能存在、或上次跑崩在中间）。
+    // 每个已记录场次都是一份真实前向样本，事后无法再造。
+    const healed = openMissingCandidateOutcomes(database, completedAt)
+    if (healed > 0) console.log(`[radar-rank] 补齐历史场次的待结算 ${healed} 条`)
+
+    // 顺手结算到期的前向结果，共用同一次 provider 通道
+    const outcomes = await createOutcomeRunner({
+      database,
+      getBars: (symbols, timeframe, start, end) => provider.getBars(symbols, timeframe, start, end),
+    }).run()
+    console.log(`[radar-rank] 前向结算：待结算 ${outcomes.pending}`
+      + ` · 已结算 ${outcomes.resolved} · 不可结算 ${outcomes.unresolvable}`
+      + ` · 仍在等 ${outcomes.stillPending} · 完成批次 ${outcomes.cohortsSettled}`)
+    if (outcomes.providerFailures.length > 0) {
+      console.log(`[radar-rank] 结算取数失败 ${outcomes.providerFailures.length} 批：${outcomes.providerFailures[0]}`)
+    }
+
+    if (written) printTable(latestRankingSnapshot(database)?.candidates ?? [])
     return 0
   } catch (error) {
     if (error instanceof RankingRunError) {

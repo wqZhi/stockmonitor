@@ -44,8 +44,11 @@ import {
 } from './db/radar-commitment-repository.ts'
 import { CommitmentRequestError, parseAppendEvent, parseCreateCommitment } from './radar/commitment-request.ts'
 import { RANK_RULE_VERSION } from './radar/ranker.ts'
+import { buildRadarScorecards } from './radar/scorecard-service.ts'
+import { MINIMUM_INDEPENDENT_PERIODS } from './radar/scorecard.ts'
 import {
-  countRankingSessions, ignoreSymbol, latestRankingSnapshot, listIgnoredSymbols, unignoreSymbol,
+  candidateDetail, candidateHistory, countRankingSessions, ignoreSymbol, latestRankingSnapshot,
+  listIgnoredSymbols, unignoreSymbol,
 } from './db/radar-ranking-repository.ts'
 import { WheelService, WheelServiceError, type WheelApiService } from './wheel/service.ts'
 import type {
@@ -108,6 +111,8 @@ export interface RadarCandidateApiService {
   readonly latest: () => ReturnType<typeof latestRankingSnapshot> | Promise<ReturnType<typeof latestRankingSnapshot>>
   readonly countSessions: () => number | Promise<number>
   readonly listIgnored: () => readonly string[] | Promise<readonly string[]>
+  readonly scorecard: (asOf: string) => unknown | Promise<unknown>
+  readonly detail: (symbol: string) => unknown | Promise<unknown>
   readonly ignore: (symbol: string, at: string) => void | Promise<void>
   readonly unignore: (symbol: string) => void | Promise<void>
 }
@@ -119,6 +124,18 @@ export function createSqliteRadarCandidateService(
     latest: () => latestRankingSnapshot(database),
     countSessions: () => countRankingSessions(database),
     listIgnored: () => listIgnoredSymbols(database),
+    // 最近收盘价来自当日名单本身；名单外的持仓没有价格，会被记成 unpriced 而不是 0%
+    detail: (symbol: string) => {
+      const candidate = candidateDetail(database, symbol)
+      if (!candidate) return null
+      return { candidate, history: candidateHistory(database, symbol) }
+    },
+    scorecard: (asOf: string) => buildRadarScorecards({
+      database,
+      asOf,
+      latestCloses: Object.fromEntries((latestRankingSnapshot(database, 100_000)?.candidates ?? [])
+        .map((candidate) => [candidate.symbol, candidate.closePrice])),
+    }),
     ignore: (symbol: string, at: string) => ignoreSymbol(database, symbol, at),
     unignore: (symbol: string) => unignoreSymbol(database, symbol),
   })
@@ -456,6 +473,21 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
           const candidates = getRadarCandidates()
           const ignoreRoute = parseRadarIgnoreRoute(request.url)
 
+          const detailSymbol = parseRadarDetailRoute(request.url)
+          if (detailSymbol) {
+            if (request.method !== 'GET') {
+              writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '候选详情只支持 GET 请求')
+              return
+            }
+            const detail = await candidates.detail(detailSymbol)
+            if (!detail) {
+              writeApiError(response, 404, 'NOT_FOUND', '该标的不在最近一次名单里')
+              return
+            }
+            writeJson(response, 200, { success: true, data: detail })
+            return
+          }
+
           if (ignoreRoute) {
             if (request.method !== 'POST' && request.method !== 'DELETE') {
               writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '忽略只支持 POST 或 DELETE')
@@ -488,6 +520,10 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
             snapshot: (await candidates.latest()) ?? null,
             forwardSessions: await candidates.countSessions(),
             ignoredSymbols: await candidates.listIgnored(),
+            scorecard: {
+              ...(await candidates.scorecard(easternSessionDate(new Date(now())))) as Record<string, unknown>,
+              minimumIndependentPeriods: MINIMUM_INDEPENDENT_PERIODS,
+            },
             researchBoundary: RADAR_CANDIDATE_BOUNDARY,
           } })
         } catch (error) {
@@ -1792,6 +1828,17 @@ const RADAR_CANDIDATE_BOUNDARY = '这份名单由固定规则机械排序，无�
 
 const RADAR_RESEARCH_BOUNDARY = '承诺账本只记录并冻结你自己写下的规则与论点；'
   + '它不表示该标的会上涨，也不表示筛选规则已被证明具有优势。'
+
+/** `/detail/{symbol}` under the candidates mount. */
+function parseRadarDetailRoute(raw: string | undefined): string | undefined {
+  const parsed = new URL(raw ?? '/', 'http://local.invalid')
+  const segments = parsed.pathname.split('/').filter(Boolean)
+  if (segments.length === 0 || segments[0] !== 'detail') return undefined
+  if (segments.length !== 2) throw new RequestBodyError(404, '候选详情接口不存在')
+  if (parsed.search) throw new RequestBodyError(400, '候选详情请求不能包含查询参数')
+  try { return normalizeMarketSymbol(decodeURIComponent(segments[1] ?? '')) }
+  catch { throw new RequestBodyError(400, '市场代码格式无效') }
+}
 
 /** `/ignored/{symbol}` under the candidates mount; anything else falls through to the list. */
 function parseRadarIgnoreRoute(raw: string | undefined): { readonly symbol: string } | undefined {
