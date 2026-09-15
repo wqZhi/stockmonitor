@@ -19,6 +19,7 @@ import { applyRadarCandidateOutcomeMigration } from './migrations/v26-radar-cand
 import { applyRadarCheckCloseMigration } from './migrations/v27-radar-check-close.ts'
 import { applyRadarCompanyNameMigration } from './migrations/v28-radar-company-name.ts'
 import { applyRadarSymbolNameMigration } from './migrations/v29-radar-symbol-names.ts'
+import { applyRadarPositionLifecycleMigration } from './migrations/v30-radar-position-lifecycle.ts'
 
 const DEFAULT_DB_PATH = fileURLToPath(new URL('../../data/signals.sqlite', import.meta.url))
 
@@ -452,6 +453,7 @@ export function migrateDatabase(db: DatabaseSync): void {
     applyRadarCheckCloseMigration(db)
     applyRadarCompanyNameMigration(db)
     applyRadarSymbolNameMigration(db)
+    applyRadarPositionLifecycleMigration(db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

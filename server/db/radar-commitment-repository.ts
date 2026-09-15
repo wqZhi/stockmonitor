@@ -6,6 +6,32 @@ import { requireIsoInstant, requireSessionDate, requireText } from './field-vali
 export type RadarProtocol = 'SWING' | 'LONG'
 export type RadarCommitmentEventKind = 'REVIEW' | 'EXIT_RULE_TRIGGERED' | 'CLOSED'
 export type ThesisState = 'HOLDS' | 'WEAKENED' | 'BROKEN'
+/**
+ * Four-valued thesis reading. `STRENGTHENED` is what the old three-valued column could
+ * not express, and it is the distinction the product definition rests on: a drawdown under
+ * a strengthening thesis and one under a flat thesis call for opposite responses.
+ */
+export type ThesisDirection = 'STRENGTHENED' | 'UNCHANGED' | 'WEAKENED' | 'BROKEN'
+
+/** The legacy column stays in sync so rows written before v30 remain readable. */
+export function thesisStateFor(direction: ThesisDirection): ThesisState {
+  switch (direction) {
+    case 'STRENGTHENED':
+    case 'UNCHANGED': return 'HOLDS'
+    case 'WEAKENED': return 'WEAKENED'
+    case 'BROKEN': return 'BROKEN'
+  }
+}
+
+/** Rows written before v30 carry only the three-valued state. */
+export function thesisDirectionFor(state: ThesisState | null): ThesisDirection | null {
+  switch (state) {
+    case 'HOLDS': return 'UNCHANGED'
+    case 'WEAKENED': return 'WEAKENED'
+    case 'BROKEN': return 'BROKEN'
+    default: return null
+  }
+}
 
 export interface RecordCommitmentInput {
   readonly id: string
@@ -31,7 +57,7 @@ export interface AppendCommitmentEventInput {
   readonly kind: RadarCommitmentEventKind
   readonly occurredAt: string
   readonly sessionDate?: string
-  readonly thesisState?: ThesisState
+  readonly thesisDirection?: ThesisDirection
   readonly price?: number
   readonly note?: string
   readonly detail?: Readonly<Record<string, unknown>>
@@ -63,9 +89,25 @@ export interface RadarCommitmentEvent {
   readonly kind: RadarCommitmentEventKind
   readonly occurredAt: string
   readonly sessionDate: string | null
-  readonly thesisState: ThesisState | null
+  readonly thesisDirection: ThesisDirection | null
   readonly price: number | null
   readonly note: string | null
+}
+
+export interface RadarCommitmentAdd {
+  readonly id: number
+  readonly sessionDate: string
+  readonly price: number
+  readonly reason: string
+  readonly occurredAt: string
+}
+
+export interface RecordCommitmentAddInput {
+  readonly commitmentId: string
+  readonly sessionDate: string
+  readonly price: number
+  readonly reason: string
+  readonly occurredAt: string
 }
 
 export interface RadarCommitment {
@@ -83,6 +125,8 @@ export interface RadarCommitment {
   readonly reviewIntervalDays: number
   readonly candidateSnapshot: Readonly<Record<string, unknown>>
   readonly events: readonly RadarCommitmentEvent[]
+  /** Deliberately without amounts — sizing belongs to the personalization workspace. */
+  readonly adds: readonly RadarCommitmentAdd[]
   /**
    * The most recent exit-rule evaluation, or null if the check has never run for this
    * commitment. Null is not the same as "not triggered" and the page must not show it
@@ -132,7 +176,7 @@ export function recordCommitment(db: DatabaseSync, input: RecordCommitmentInput)
 }
 
 export function appendCommitmentEvent(db: DatabaseSync, input: AppendCommitmentEventInput): void {
-  if (input.kind === 'REVIEW' && !input.thesisState) {
+  if (input.kind === 'REVIEW' && !input.thesisDirection) {
     throw new Error('a review must state whether the thesis holds')
   }
   if (input.price !== undefined && (!Number.isFinite(input.price) || input.price <= 0)) {
@@ -140,12 +184,15 @@ export function appendCommitmentEvent(db: DatabaseSync, input: AppendCommitmentE
   }
   db.prepare(`
     INSERT INTO radar_commitment_events (
-      commitment_id, kind, occurred_at, session_date, thesis_state, price, note, detail_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      commitment_id, kind, occurred_at, session_date, thesis_state, thesis_direction,
+      price, note, detail_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.commitmentId, input.kind, requireIsoInstant(input.occurredAt, 'occurredAt'),
     input.sessionDate === undefined ? null : requireSessionDate(input.sessionDate, 'sessionDate'),
-    input.thesisState ?? null, input.price ?? null,
+    // 两列都写：旧列有「复核必须带状态」的约束，新列是权威值
+    input.thesisDirection ? thesisStateFor(input.thesisDirection) : null,
+    input.thesisDirection ?? null, input.price ?? null,
     input.note === undefined ? null : requireText(input.note, 'note'),
     input.detail === undefined ? null : JSON.stringify(input.detail), new Date().toISOString(),
   )
@@ -175,6 +222,26 @@ function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
+/**
+ * Records one add-to-position decision.
+ *
+ * No amount by design: the radar records that the thesis justified adding and the price
+ * at which the decision was taken, which is what a later scorecard needs. How much to
+ * buy is the personalization workspace's question.
+ */
+export function recordCommitmentAdd(db: DatabaseSync, input: RecordCommitmentAddInput): void {
+  if (!Number.isFinite(input.price) || input.price <= 0) throw new Error('price must be positive')
+  db.prepare(`
+    INSERT INTO radar_commitment_adds (
+      commitment_id, session_date, price, reason, occurred_at, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    input.commitmentId, requireSessionDate(input.sessionDate, 'sessionDate'), input.price,
+    requireText(input.reason, 'reason'), requireIsoInstant(input.occurredAt, 'occurredAt'),
+    new Date().toISOString(),
+  )
+}
+
 /** Lists commitments newest first, with status and review timing derived from the event trail. */
 export function listCommitments(
   db: DatabaseSync,
@@ -192,9 +259,26 @@ export function listCommitments(
 
   const eventRows = db.prepare(`
     SELECT id, commitment_id AS commitmentId, kind, occurred_at AS occurredAt,
-      session_date AS sessionDate, thesis_state AS thesisState, price, note
+      session_date AS sessionDate, thesis_state AS thesisState,
+      thesis_direction AS thesisDirection, price, note
     FROM radar_commitment_events ORDER BY occurred_at, id
-  `).all() as unknown as readonly (RadarCommitmentEvent & { readonly commitmentId: string })[]
+  `).all() as unknown as readonly (Omit<RadarCommitmentEvent, 'thesisDirection'> & {
+    readonly commitmentId: string
+    readonly thesisState: ThesisState | null
+    readonly thesisDirection: ThesisDirection | null
+  })[]
+
+  const addRows = db.prepare(`
+    SELECT id, commitment_id AS commitmentId, session_date AS sessionDate, price, reason,
+      occurred_at AS occurredAt
+    FROM radar_commitment_adds ORDER BY occurred_at, id
+  `).all() as unknown as readonly (RadarCommitmentAdd & { readonly commitmentId: string })[]
+  const addsByCommitment = new Map<string, RadarCommitmentAdd[]>()
+  for (const { commitmentId, ...add } of addRows) {
+    const list = addsByCommitment.get(commitmentId) ?? []
+    list.push(add)
+    addsByCommitment.set(commitmentId, list)
+  }
 
   const checkRows = db.prepare(`
     SELECT commitment_id AS commitmentId, session_date AS sessionDate, status, reason,
@@ -207,9 +291,10 @@ export function listCommitments(
   }
 
   const byCommitment = new Map<string, RadarCommitmentEvent[]>()
-  for (const { commitmentId, ...event } of eventRows) {
+  for (const { commitmentId, thesisState, thesisDirection, ...event } of eventRows) {
     const list = byCommitment.get(commitmentId) ?? []
-    list.push(event)
+    // v30 之前的行只有三值列；读的时候补成四值，UNCHANGED 是它当时能表达的全部
+    list.push({ ...event, thesisDirection: thesisDirection ?? thesisDirectionFor(thesisState) })
     byCommitment.set(commitmentId, list)
   }
 
@@ -217,6 +302,7 @@ export function listCommitments(
     .map((row) => {
       const events = byCommitment.get(row.id) ?? []
       const status = events.some((event) => event.kind === 'CLOSED') ? 'CLOSED' as const : 'OPEN' as const
+      const adds = addsByCommitment.get(row.id) ?? []
       const lastReview = [...events].reverse().find((event) => event.kind === 'REVIEW')
       const reviewedFrom = lastReview?.sessionDate ?? lastReview?.occurredAt.slice(0, 10) ?? row.entrySessionDate
       const nextReviewDate = addDays(reviewedFrom, row.reviewIntervalDays)
@@ -225,7 +311,7 @@ export function listCommitments(
         ...row,
         exitRule: parseExitRule(JSON.parse(row.exitRuleJson)),
         candidateSnapshot: JSON.parse(row.candidateSnapshotJson) as Readonly<Record<string, unknown>>,
-        events, status, nextReviewDate,
+        events, adds, status, nextReviewDate,
         latestCheck: latestChecks.get(row.id) ?? null,
         reviewOverdueDays: status === 'CLOSED' ? 0 : Math.max(0, overdue),
       }

@@ -35,7 +35,8 @@ const CREATE_KEYS = [
   'requestId', 'ticker', 'protocol', 'entrySessionDate', 'entryPrice',
   'thesis', 'invalidation', 'exitRule', 'reviewIntervalDays', 'candidateSnapshot',
 ] as const
-const EVENT_KEYS = ['kind', 'thesisState', 'note', 'price', 'sessionDate'] as const
+const EVENT_KEYS = ['kind', 'thesisDirection', 'note', 'price', 'sessionDate'] as const
+const ADD_KEYS = ['sessionDate', 'price', 'reason'] as const
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -142,6 +143,39 @@ function requireExactKeysOpen(value: unknown): Readonly<Record<string, unknown>>
   return Object.freeze({ ...value })
 }
 
+/**
+ * Parses an add-to-position decision.
+ *
+ * `reason` is required and free text. An add without a stated reason is the failure the
+ * ledger exists to prevent — the whole value of recording it is being able to read, months
+ * later, what made you think the thesis had strengthened.
+ *
+ * No amount is accepted; `positionSize` and its relatives are rejected as unknown fields.
+ */
+export function parseCommitmentAdd(
+  body: unknown,
+  context: { readonly commitmentId: string; readonly occurredAt: string; readonly latestSessionDate: string },
+): import('../db/radar-commitment-repository.ts').RecordCommitmentAddInput {
+  const raw = requireExactKeys(body, ADD_KEYS, 'body')
+  const sessionDate = requireSessionDate(raw.sessionDate, 'sessionDate')
+  if (sessionDate > context.latestSessionDate) {
+    throw new CommitmentRequestError('sessionDate', '加仓日不能晚于最近交易日')
+  }
+  if (!isNyseTradingDay(sessionDate)) {
+    throw new CommitmentRequestError('sessionDate', `${sessionDate} 不是 NYSE 交易日`)
+  }
+  if (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price <= 0) {
+    throw new CommitmentRequestError('price', 'price 必须是正数')
+  }
+  return Object.freeze({
+    commitmentId: context.commitmentId,
+    sessionDate,
+    price: raw.price,
+    reason: requireString(raw.reason, 'reason', 4000),
+    occurredAt: context.occurredAt,
+  })
+}
+
 export function parseAppendEvent(
   body: unknown,
   context: { readonly commitmentId: string; readonly occurredAt: string; readonly latestSessionDate: string },
@@ -155,12 +189,13 @@ export function parseAppendEvent(
   if (raw.kind !== 'REVIEW' && raw.kind !== 'CLOSED') {
     throw new CommitmentRequestError('kind', 'kind 只能是 REVIEW 或 CLOSED')
   }
-  if (raw.kind === 'REVIEW'
-    && raw.thesisState !== 'HOLDS' && raw.thesisState !== 'WEAKENED' && raw.thesisState !== 'BROKEN') {
-    throw new CommitmentRequestError('thesisState', '复核必须说明论点状态：HOLDS / WEAKENED / BROKEN')
+  const DIRECTIONS = ['STRENGTHENED', 'UNCHANGED', 'WEAKENED', 'BROKEN'] as const
+  if (raw.kind === 'REVIEW' && !DIRECTIONS.includes(raw.thesisDirection as typeof DIRECTIONS[number])) {
+    throw new CommitmentRequestError('thesisDirection',
+      `复核必须说明论点方向：${DIRECTIONS.join(' / ')}`)
   }
-  if (raw.kind === 'CLOSED' && raw.thesisState !== undefined) {
-    throw new CommitmentRequestError('thesisState', '平仓事件不带论点状态')
+  if (raw.kind === 'CLOSED' && raw.thesisDirection !== undefined) {
+    throw new CommitmentRequestError('thesisDirection', '平仓事件不带论点方向')
   }
   if (raw.price !== undefined && (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price <= 0)) {
     throw new CommitmentRequestError('price', 'price 必须是正数')
@@ -175,7 +210,7 @@ export function parseAppendEvent(
     kind: raw.kind,
     occurredAt: context.occurredAt,
     ...(sessionDate === undefined ? {} : { sessionDate }),
-    ...(raw.kind === 'REVIEW' ? { thesisState: raw.thesisState as 'HOLDS' | 'WEAKENED' | 'BROKEN' } : {}),
+    ...(raw.kind === 'REVIEW' ? { thesisDirection: raw.thesisDirection as typeof DIRECTIONS[number] } : {}),
     ...(raw.price === undefined ? {} : { price: raw.price as number }),
     ...(raw.note === undefined ? {} : { note: requireString(raw.note, 'note', 4000) }),
   })

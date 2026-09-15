@@ -1156,7 +1156,7 @@ test('复核与平仓可追加；平仓后再追加返回 409', async () => {
   const id = ((listed.body.data as { commitments: readonly Record<string, unknown>[] }).commitments[0]).id as string
 
   const reviewed = await harness.invoke(`/api/radar/commitments/${id}/events`, 'POST',
-    JSON.stringify({ kind: 'REVIEW', thesisState: 'WEAKENED', note: '估值扩张' }), SAME_ORIGIN)
+    JSON.stringify({ kind: 'REVIEW', thesisDirection: 'WEAKENED', note: '估值扩张' }), SAME_ORIGIN)
   assert.equal(reviewed.status, 201)
   assert.equal((reviewed.body.data as Record<string, unknown>).status, 'OPEN')
 
@@ -1165,7 +1165,7 @@ test('复核与平仓可追加；平仓后再追加返回 409', async () => {
   assert.equal((closed.body.data as Record<string, unknown>).status, 'CLOSED')
 
   const after = await harness.invoke(`/api/radar/commitments/${id}/events`, 'POST',
-    JSON.stringify({ kind: 'REVIEW', thesisState: 'HOLDS' }), SAME_ORIGIN)
+    JSON.stringify({ kind: 'REVIEW', thesisDirection: 'UNCHANGED' }), SAME_ORIGIN)
   assert.equal(after.status, 409)
   assert.equal((after.body.error as Record<string, unknown>).code, 'ALREADY_CLOSED')
 })

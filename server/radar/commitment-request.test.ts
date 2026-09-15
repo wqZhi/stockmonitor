@@ -88,13 +88,13 @@ test('HTTP 不接受 EXIT_RULE_TRIGGERED——界面不能声称系统做过没�
   assert.throws(() => parseAppendEvent({ kind: 'EXIT_RULE_TRIGGERED' }, eventContext), /只能由每日检查写入/)
 })
 
-test('复核必须带论点状态，平仓不得带论点状态', () => {
-  assert.equal(field(() => parseAppendEvent({ kind: 'REVIEW' }, eventContext)), 'thesisState')
-  assert.equal(field(() => parseAppendEvent({ kind: 'REVIEW', thesisState: 'MAYBE' }, eventContext)), 'thesisState')
-  assert.equal(field(() => parseAppendEvent({ kind: 'CLOSED', thesisState: 'BROKEN' }, eventContext)), 'thesisState')
+test('复核必须带论点方向（四值），平仓不得带论点方向', () => {
+  assert.equal(field(() => parseAppendEvent({ kind: 'REVIEW' }, eventContext)), 'thesisDirection')
+  assert.equal(field(() => parseAppendEvent({ kind: 'REVIEW', thesisDirection: 'MAYBE' }, eventContext)), 'thesisDirection')
+  assert.equal(field(() => parseAppendEvent({ kind: 'CLOSED', thesisDirection: 'BROKEN' }, eventContext)), 'thesisDirection')
 
-  const review = parseAppendEvent({ kind: 'REVIEW', thesisState: 'WEAKENED', note: '估值扩张' }, eventContext)
-  assert.equal(review.thesisState, 'WEAKENED')
+  const review = parseAppendEvent({ kind: 'REVIEW', thesisDirection: 'WEAKENED', note: '估值扩张' }, eventContext)
+  assert.equal(review.thesisDirection, 'WEAKENED')
   assert.equal(review.commitmentId, eventContext.commitmentId)
 })
 

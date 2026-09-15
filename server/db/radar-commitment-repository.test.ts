@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { openSignalDatabase } from './database.ts'
 import {
-  appendCommitmentEvent, listCommitments, recordCommitment, recordCommitmentCheck,
+  appendCommitmentEvent, listCommitments, recordCommitment, recordCommitmentAdd, recordCommitmentCheck,
   type RecordCommitmentInput,
 } from './radar-commitment-repository.ts'
 
@@ -61,7 +61,7 @@ test('复核到期天数从最近一次复核推，没复核过就从进场日�
 
   appendCommitmentEvent(db, {
     commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-12-21T21:00:00.000Z',
-    sessionDate: '2026-12-21', thesisState: 'HOLDS', note: '收入增长逻辑仍在',
+    sessionDate: '2026-12-21', thesisDirection: 'UNCHANGED', note: '收入增长逻辑仍在',
   })
   const after = listCommitments(db, { asOf: '2026-12-21' })[0]
   assert.equal(after.nextReviewDate, '2027-03-21')
@@ -83,7 +83,7 @@ test('已平仓的承诺不能再追加事件，也不能平两次', () => {
   appendCommitmentEvent(db, close)
   assert.throws(() => appendCommitmentEvent(db, close), /already closed/)
   assert.throws(() => appendCommitmentEvent(db, {
-    commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-12-02T21:00:00.000Z', thesisState: 'HOLDS',
+    commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-12-02T21:00:00.000Z', thesisDirection: 'UNCHANGED',
   }), /already closed/)
 })
 
@@ -91,7 +91,7 @@ test('事件本身也是只增不改', () => {
   const db = openSignalDatabase(':memory:')
   recordCommitment(db, base)
   appendCommitmentEvent(db, {
-    commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-10-01T21:00:00.000Z', thesisState: 'WEAKENED',
+    commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-10-01T21:00:00.000Z', thesisDirection: 'WEAKENED',
   })
   assert.throws(() => db.exec("UPDATE radar_commitment_events SET thesis_state = 'HOLDS'"), /append-only/)
   assert.throws(() => db.exec('DELETE FROM radar_commitment_events'), /append-only/)
@@ -174,4 +174,72 @@ test('检查记录带回收盘价，缺价时为 null 而不是 0', () => {
     closePrice: 1551.99,
   })
   assert.equal(listCommitments(db)[0].latestCheck?.closePrice, 1551.99)
+})
+
+test('加仓只增不改，且不存金额——仓位规模归个性化决策', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  recordCommitmentAdd(db, {
+    commitmentId: base.id, sessionDate: '2026-09-18', price: 1700,
+    reason: '同业指引上修，论点强化', occurredAt: '2026-09-18T20:30:00.000Z',
+  })
+  const [commitment] = listCommitments(db)
+  assert.equal(commitment.adds.length, 1)
+  assert.equal(commitment.adds[0].price, 1700)
+
+  const columns = db.prepare("SELECT name FROM pragma_table_info('radar_commitment_adds')")
+    .all() as unknown as readonly { readonly name: string }[]
+  assert.deepEqual(
+    columns.filter((column) => /amount|shares|qty|quantity|dollar|position_size/i.test(column.name)),
+    [], '加仓记录不得含金额或股数',
+  )
+  assert.throws(() => db.exec('UPDATE radar_commitment_adds SET price = 1'), /append-only/)
+  assert.throws(() => db.exec('DELETE FROM radar_commitment_adds'), /append-only/)
+})
+
+test('已平仓的承诺不能再加仓', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  appendCommitmentEvent(db, { commitmentId: base.id, kind: 'CLOSED', occurredAt: '2026-09-18T20:30:00.000Z' })
+  assert.throws(() => recordCommitmentAdd(db, {
+    commitmentId: base.id, sessionDate: '2026-09-21', price: 1700,
+    reason: '晚了', occurredAt: '2026-09-21T20:30:00.000Z',
+  }), /already closed/)
+})
+
+test('加仓缺理由时拒绝写入——读不到当初为什么加，这条记录就没有价值', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  assert.throws(() => recordCommitmentAdd(db, {
+    commitmentId: base.id, sessionDate: '2026-09-18', price: 1700,
+    reason: '   ', occurredAt: '2026-09-18T20:30:00.000Z',
+  }), /reason is required/)
+  assert.throws(() => recordCommitmentAdd(db, {
+    commitmentId: base.id, sessionDate: '2026-09-18', price: 0,
+    reason: 'ok', occurredAt: '2026-09-18T20:30:00.000Z',
+  }), /price must be positive/)
+})
+
+test('v30 之前的复核行读回来补成四值——UNCHANGED 是它当时能表达的全部', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  // 模拟旧行：只写三值列
+  db.prepare(`INSERT INTO radar_commitment_events
+    (commitment_id, kind, occurred_at, thesis_state, created_at)
+    VALUES (?, 'REVIEW', ?, 'HOLDS', ?)`)
+    .run(base.id, '2026-09-16T20:30:00.000Z', '2026-09-16T20:30:00.000Z')
+  assert.equal(listCommitments(db)[0].events[0].thesisDirection, 'UNCHANGED')
+})
+
+test('新写的复核两列都写，四值列是权威值', () => {
+  const db = openSignalDatabase(':memory:')
+  recordCommitment(db, base)
+  appendCommitmentEvent(db, {
+    commitmentId: base.id, kind: 'REVIEW', occurredAt: '2026-09-18T20:30:00.000Z',
+    thesisDirection: 'STRENGTHENED',
+  })
+  assert.equal(listCommitments(db)[0].events[0].thesisDirection, 'STRENGTHENED')
+  const legacy = db.prepare('SELECT thesis_state AS state FROM radar_commitment_events')
+    .get() as { state: string }
+  assert.equal(legacy.state, 'HOLDS', '旧列保持可读，STRENGTHENED 映射为 HOLDS')
 })

@@ -24,6 +24,7 @@ function commitment(overrides: Partial<RadarCommitment> = {}): RadarCommitment {
     reviewIntervalDays: 90,
     candidateSnapshot: {},
     events: [],
+    adds: [],
     latestCheck: null,
     status: 'OPEN',
     nextReviewDate: '2026-11-30',
@@ -73,7 +74,7 @@ test('已经记过触发的承诺不重复追加事件，但仍然记录当日�
   const withTrigger = commitment({
     events: [{
       id: 1, kind: 'EXIT_RULE_TRIGGERED', occurredAt: '2026-09-05T20:30:00.000Z',
-      sessionDate: '2026-09-04', thesisState: null, price: 74, note: null,
+      sessionDate: '2026-09-04', thesisDirection: null, price: 74, note: null,
     }],
   })
   const { store, checks, triggers } = makeStore([withTrigger])

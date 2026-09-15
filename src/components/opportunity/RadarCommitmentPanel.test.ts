@@ -22,6 +22,7 @@ const commitment: RadarCommitmentDto = {
   reviewIntervalDays: 90,
   candidateSnapshot: { rank: 10 },
   events: [],
+  adds: [],
   latestCheck: { sessionDate: '2026-09-11', status: 'NOT_TRIGGERED', reason: '认赔线未触发', evaluatedAt: '2026-09-11T20:30:00.000Z' },
   status: 'OPEN',
   nextReviewDate: '2026-09-18',
@@ -36,6 +37,7 @@ function render(overrides: Partial<RadarCommitmentPanelProps> = {}): string {
     onRefresh: () => undefined,
     onCreate: async () => undefined,
     onAppendEvent: async () => undefined,
+    onRecordAdd: async () => undefined,
     ...overrides,
   }
   return renderToStaticMarkup(createElement(RadarCommitmentPanel, props))
@@ -81,7 +83,7 @@ test('出场条件被每日检查触发时，卡片上独立提示', () => {
     ...commitment,
     events: [{
       id: 1, kind: 'EXIT_RULE_TRIGGERED', occurredAt: '2026-09-10T20:30:00.000Z',
-      sessionDate: '2026-09-10', thesisState: null, price: 540,
+      sessionDate: '2026-09-10', thesisDirection: null, price: 540,
       note: '收盘连续 3 日低于 50 日均线',
     }],
   }] })
@@ -92,7 +94,7 @@ test('出场条件被每日检查触发时，卡片上独立提示', () => {
 test('已平仓的承诺收进折叠区，不占据持仓视野', () => {
   const closed: RadarCommitmentDto = {
     ...commitment, id: 'commit-closed', status: 'CLOSED',
-    events: [{ id: 2, kind: 'CLOSED', occurredAt: '2026-08-01T20:30:00.000Z', sessionDate: '2026-08-01', thesisState: null, price: 900, note: '按承诺平仓' }],
+    events: [{ id: 2, kind: 'CLOSED', occurredAt: '2026-08-01T20:30:00.000Z', sessionDate: '2026-08-01', thesisDirection: null, price: 900, note: '按承诺平仓' }],
   }
   const markup = render({ commitments: [commitment, closed] })
   assert.match(markup, /已平仓 1 条/)
@@ -197,4 +199,38 @@ test('波段协议配「不设价格出场」时说明后果——不拦，但�
   assert.match(source, /波段协议 \+ 不设价格出场 = 没有出场机制/)
   assert.match(source, /这不被禁止/, '系统不替用户决定规则，只说清后果')
   assert.match(source, /protocol === 'SWING' && exitKind === 'NONE'/)
+})
+
+test('论点方向四档——「强化」与「仍然成立」必须分开', () => {
+  const markup = render()
+  for (const label of ['进一步强化', '仍然成立', '已经减弱', '已经不成立']) {
+    assert.match(markup, new RegExp(label))
+  }
+  assert.match(markup, /value="STRENGTHENED"/)
+})
+
+test('加仓入口只记日期、价位与理由，明写不记金额', () => {
+  const markup = render()
+  assert.match(markup, /<summary>记录一次加仓<\/summary>/)
+  assert.match(markup, /不记金额<\/strong>——买多少归个性化决策/)
+  assert.doesNotMatch(markup, /加仓金额|加仓股数|加仓比例/)
+})
+
+test('已记录的加仓显示在事件之外，带日期价位与理由', () => {
+  const markup = render({ commitments: [{
+    ...commitment,
+    adds: [{ id: 1, sessionDate: '2026-09-18', price: 1700, reason: '同业指引上修，论点强化', occurredAt: '2026-09-18T20:30:00.000Z' }],
+  }] })
+  assert.match(markup, /2026-09-18/)
+  assert.match(markup, /1700/)
+  assert.match(markup, /同业指引上修，论点强化/)
+})
+
+test('已平仓的承诺不再显示加仓入口', () => {
+  const closed = { ...commitment, status: 'CLOSED' as const, events: [{
+    id: 1, kind: 'CLOSED' as const, occurredAt: '2026-09-18T20:30:00.000Z',
+    sessionDate: '2026-09-18', thesisDirection: null, price: 1700, note: null,
+  }] }
+  const markup = render({ commitments: [closed] })
+  assert.doesNotMatch(markup, /记录一次加仓/)
 })

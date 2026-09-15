@@ -89,14 +89,6 @@ export function useRadarCandidates(options: { readonly enabled?: boolean; readon
     }
   }, [detailFence, fetcher])
 
-  // 名单读回来后自动选中第一条：空着的详情栏占掉近半屏宽度而不提供任何信息。
-  // 只在用户还没选过时自动选，否则会把用户的选择覆盖掉。
-  const firstSymbol = data?.snapshot?.candidates[0]?.symbol
-  useEffect(() => {
-    if (!firstSymbol || selectedSymbol !== undefined) return
-    void select(firstSymbol)
-  }, [firstSymbol, selectedSymbol, select])
-
   return {
     data, loading, error, refresh, ignore, unignore,
     selectedSymbol, detail, detailLoading, detailError, select,

@@ -105,7 +105,8 @@ export interface RadarCandidateListDto {
 }
 
 export type RadarProtocolDto = 'SWING' | 'LONG'
-export type RadarThesisStateDto = 'HOLDS' | 'WEAKENED' | 'BROKEN'
+/** Four-valued: 「强化」is what the old three-valued reading could not express. */
+export type RadarThesisDirectionDto = 'STRENGTHENED' | 'UNCHANGED' | 'WEAKENED' | 'BROKEN'
 export type RadarEventKindDto = 'REVIEW' | 'EXIT_RULE_TRIGGERED' | 'CLOSED'
 
 export type RadarExitRuleDto =
@@ -119,7 +120,7 @@ export interface RadarCommitmentEventDto {
   readonly kind: RadarEventKindDto
   readonly occurredAt: string
   readonly sessionDate: string | null
-  readonly thesisState: RadarThesisStateDto | null
+  readonly thesisDirection: RadarThesisDirectionDto | null
   readonly price: number | null
   readonly note: string | null
 }
@@ -131,6 +132,14 @@ export interface RadarCommitmentCheckDto {
   readonly status: RadarCheckStatusDto
   readonly reason: string
   readonly evaluatedAt: string
+}
+
+export interface RadarCommitmentAddDto {
+  readonly id: number
+  readonly sessionDate: string
+  readonly price: number
+  readonly reason: string
+  readonly occurredAt: string
 }
 
 export interface RadarCommitmentDto {
@@ -148,6 +157,8 @@ export interface RadarCommitmentDto {
   readonly reviewIntervalDays: number
   readonly candidateSnapshot: Readonly<Record<string, unknown>>
   readonly events: readonly RadarCommitmentEventDto[]
+  /** Add-to-position decisions. No amounts — sizing belongs to personalization. */
+  readonly adds: readonly RadarCommitmentAddDto[]
   /** null means the daily check has never run for this commitment — not that it passed. */
   readonly latestCheck: RadarCommitmentCheckDto | null
   readonly status: 'OPEN' | 'CLOSED'
@@ -177,7 +188,7 @@ export interface CreateRadarCommitmentRequest {
 /** `EXIT_RULE_TRIGGERED` is intentionally absent: only the daily check may record one. */
 export interface AppendRadarEventRequest {
   readonly kind: 'REVIEW' | 'CLOSED'
-  readonly thesisState?: RadarThesisStateDto
+  readonly thesisDirection?: RadarThesisDirectionDto
   readonly note?: string
   readonly price?: number
   readonly sessionDate?: string
@@ -223,6 +234,25 @@ async function requestJson<T>(url: string, init: RequestInit, fetcher: typeof fe
     })
   }
   return payload.data
+}
+
+export interface RecordRadarAddRequest {
+  readonly sessionDate: string
+  readonly price: number
+  readonly reason: string
+}
+
+export function recordRadarCommitmentAdd(
+  commitmentId: string,
+  input: RecordRadarAddRequest,
+  fetcher: typeof fetch = fetch,
+) {
+  validateCommitmentId(commitmentId)
+  return requestJson<RadarCommitmentDto>(
+    `/api/radar/commitments/${encodeURIComponent(commitmentId)}/adds`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) },
+    fetcher,
+  )
 }
 
 export function requestRadarCandidates(fetcher: typeof fetch = fetch) {

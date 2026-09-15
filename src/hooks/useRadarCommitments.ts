@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   appendRadarCommitmentEvent,
   createRadarCommitment,
+  recordRadarCommitmentAdd,
   RadarRequestError,
   requestRadarCommitments,
   type AppendRadarEventRequest,
   type CreateRadarCommitmentRequest,
   type RadarCommitmentDto,
+  type RecordRadarAddRequest,
 } from '../api/radar'
 import { createRequestFence } from '../lib/request-fence'
 
@@ -23,6 +25,7 @@ export interface RadarCommitmentsState {
   readonly refresh: () => Promise<void>
   readonly create: (input: CreateRadarCommitmentRequest) => Promise<void>
   readonly appendEvent: (commitmentId: string, input: AppendRadarEventRequest) => Promise<void>
+  readonly recordAdd: (commitmentId: string, input: RecordRadarAddRequest) => Promise<void>
 }
 
 export interface UseRadarCommitmentsOptions {
@@ -100,8 +103,12 @@ export function useRadarCommitments(options: UseRadarCommitmentsOptions = {}): R
     )
   }, [fetcher, runWrite])
 
+  const recordAdd = useCallback(async (commitmentId: string, input: RecordRadarAddRequest) => {
+    await runWrite(() => recordRadarCommitmentAdd(commitmentId, input, fetcher ?? fetch), '已记录加仓')
+  }, [fetcher, runWrite])
+
   return {
-    commitments, researchBoundary, loading, error, submitting,
+    commitments, researchBoundary, loading, error, submitting, recordAdd,
     submitError, submitField, submitStatus, refresh, create, appendEvent,
   }
 }

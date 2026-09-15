@@ -270,6 +270,7 @@ function App() {
             onRefresh={() => { void radarCommitments.refresh() }}
             onCreate={radarCommitments.create}
             onAppendEvent={radarCommitments.appendEvent}
+            onRecordAdd={radarCommitments.recordAdd}
           />
           <RadarScorecardPanel
             scorecard={radarCandidates.data?.scorecard ?? null}

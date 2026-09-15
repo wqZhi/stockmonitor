@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import type { RadarCandidateDto, RadarCandidateListDto } from '../../api/radar'
 
-export type CandidateFilter = 'ALL' | 'NEW' | 'RISING' | 'QUARTER_UP'
+export type CandidateFilter = 'CHANGED' | 'ALL' | 'NEW' | 'RISING' | 'QUARTER_UP'
 
 export interface RadarCandidateListProps {
   readonly data?: RadarCandidateListDto
@@ -41,6 +41,11 @@ export function filterCandidates(
     if (filter === 'NEW') return candidate.previousRank === null
     if (filter === 'RISING') return candidate.previousRank !== null && candidate.previousRank > candidate.rank
     if (filter === 'QUARTER_UP') return candidate.return63 > 0
+    // 默认视图：今天变了的（新入榜 ∪ 排名上升）。「今天没有新变化」是事实，
+    // 不是质量判断——这是「宁缺毋滥」唯一不需要拍阈值就能实现的版本。
+    if (filter === 'CHANGED') {
+      return candidate.previousRank === null || candidate.previousRank > candidate.rank
+    }
     return true
   })
 }
@@ -51,6 +56,12 @@ export function filterCandidates(
  * Shows the funnel above the names. Twenty-five tickers on their own are just a shorter
  * feed; what makes the list worth acting on is knowing what was filtered out and by which
  * rule, because that is the part that licenses ignoring everything else.
+ *
+ * Defaults to what changed today rather than to the whole list. The full list is nearly
+ * the same two dozen names every morning, and a page that shows them again each day
+ * trains the reader to stop looking. "Nothing entered and nothing rose" is a fact about
+ * today, not a quality judgement, which makes it the one form of 宁缺毋滥 that needs no
+ * invented threshold.
  *
  * There is no interpretation column. Six auditable numbers per row is the whole claim —
  * a sentence like "suitable for observation rather than chasing" would be advice the
@@ -64,8 +75,19 @@ export function filterCandidates(
  * made visible instead, and the reader can cut the list themselves with the filter.
  */
 export function RadarCandidateList(props: RadarCandidateListProps) {
-  const [filter, setFilter] = useState<CandidateFilter>('ALL')
+  const [filter, setFilter] = useState<CandidateFilter>('CHANGED')
   const snapshot = props.data?.snapshot
+
+  // 自动选中当前筛选下的第一条。放在这里而不是 hook 里，因为只有这个组件知道筛选
+  // 之后可见的是哪些——否则详情栏会显示一个列表里根本看不到的标的。
+  const firstVisible = snapshot
+    ? filterCandidates(snapshot.candidates, filter, props.ignoredSymbols)[0]?.symbol
+    : undefined
+  const { selectedSymbol, onSelect } = props
+  useEffect(() => {
+    if (!firstVisible || selectedSymbol !== undefined) return
+    onSelect(firstVisible)
+  }, [firstVisible, selectedSymbol, onSelect])
 
   if (props.error) {
     return (
@@ -104,6 +126,7 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
   const newCount = filterCandidates(snapshot.candidates, 'NEW', props.ignoredSymbols).length
   const risingCount = filterCandidates(snapshot.candidates, 'RISING', props.ignoredSymbols).length
   const quarterUpCount = filterCandidates(snapshot.candidates, 'QUARTER_UP', props.ignoredSymbols).length
+  const changedCount = filterCandidates(snapshot.candidates, 'CHANGED', props.ignoredSymbols).length
   const fadingCount = visible.filter((candidate) => candidate.return63 < 0).length
   const excludedTotal = Object.values(snapshot.exclusionCounts).reduce((sum, count) => sum + count, 0)
 
@@ -135,10 +158,11 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
       </nav>
 
       <nav className="radar-candidate-filters" aria-label="候选筛选">
-        <button type="button" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>全部</button>
+        <button type="button" aria-pressed={filter === 'CHANGED'} onClick={() => setFilter('CHANGED')}>今天变了 {changedCount}</button>
         <button type="button" aria-pressed={filter === 'NEW'} onClick={() => setFilter('NEW')}>新入榜 {newCount}</button>
         <button type="button" aria-pressed={filter === 'RISING'} onClick={() => setFilter('RISING')}>排名上升 {risingCount}</button>
         <button type="button" aria-pressed={filter === 'QUARTER_UP'} onClick={() => setFilter('QUARTER_UP')}>季度仍在涨 {quarterUpCount}</button>
+        <button type="button" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>全部 {snapshot.scoredSize}</button>
       </nav>
       {fadingCount > 0 && (
         <p className="radar-candidate-note">
@@ -150,8 +174,20 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
 
       {visible.length === 0 ? (
         <div className="opportunity-state" role="status">
-          <strong>这个筛选下没有候选</strong>
-          <span>换一个筛选，或者今天确实没有新进入/上升的标的。</span>
+          {filter === 'CHANGED' ? (
+            <>
+              <strong>今天没有新入榜，也没有排名上升</strong>
+              <span>
+                这是事实，不是筛选出了问题——名单没有变化的日子，最正确的结果就是
+                保持现有仓位、继续持有现金。完整的 {snapshot.scoredSize} 条在「全部」里。
+              </span>
+            </>
+          ) : (
+            <>
+              <strong>这个筛选下没有候选</strong>
+              <span>换一个筛选看看。</span>
+            </>
+          )}
         </div>
       ) : (
         <div className="radar-candidate-split">

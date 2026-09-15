@@ -11,7 +11,7 @@ const commitment = (overrides: Partial<RadarCommitmentDto> = {}): RadarCommitmen
   id: 'c1', ticker: 'MU', protocol: 'LONG', detector: 'rank-v1', detectorVersion: 'rank-v1',
   committedAt: '2026-06-20T20:30:00.000Z', entrySessionDate: '2026-06-19', entryPrice: 660,
   thesis: 't', invalidation: 'i', exitRule: { kind: 'BELOW_SMA', sessions: 50, consecutive: 3 },
-  reviewIntervalDays: 90, candidateSnapshot: {}, events: [],
+  reviewIntervalDays: 90, candidateSnapshot: {}, events: [], adds: [],
   latestCheck: { sessionDate: '2026-09-11', status: 'NOT_TRIGGERED', reason: '未触发', evaluatedAt: '2026-09-11T20:30:00.000Z' },
   status: 'OPEN', nextReviewDate: '2026-09-17', reviewOverdueDays: 0, ...overrides,
 })
@@ -30,7 +30,7 @@ test('出场触发排在最前，因为它要的是一个决定', () => {
     commitment({ id: 'overdue', ticker: 'NVDA', reviewOverdueDays: 11 }),
     commitment({ id: 'fired', ticker: 'MU', events: [{
       id: 1, kind: 'EXIT_RULE_TRIGGERED', occurredAt: '2026-09-10T20:30:00.000Z',
-      sessionDate: '2026-09-10', thesisState: null, price: 540, note: '连续 3 日收在 50 日均线下',
+      sessionDate: '2026-09-10', thesisDirection: null, price: 540, note: '连续 3 日收在 50 日均线下',
     }] }),
   ])
   assert.deepEqual(items.map((item) => item.kind), ['EXIT_TRIGGERED', 'REVIEW_OVERDUE'])
@@ -57,7 +57,7 @@ test('检查因缺行情失败同样算没被守着', () => {
 test('已触发的不再重复报成没被守着', () => {
   const items = deriveAttentionItems([commitment({
     latestCheck: null,
-    events: [{ id: 1, kind: 'EXIT_RULE_TRIGGERED', occurredAt: '2026-09-10T20:30:00.000Z', sessionDate: '2026-09-10', thesisState: null, price: 540, note: null }],
+    events: [{ id: 1, kind: 'EXIT_RULE_TRIGGERED', occurredAt: '2026-09-10T20:30:00.000Z', sessionDate: '2026-09-10', thesisDirection: null, price: 540, note: null }],
   })])
   assert.deepEqual(items.map((item) => item.kind), ['EXIT_TRIGGERED'])
 })

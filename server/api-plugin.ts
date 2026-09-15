@@ -39,10 +39,13 @@ import {
 } from './db/opportunity-repository.ts'
 import { OpportunityRadarService } from './opportunity/read-service.ts'
 import {
-  appendCommitmentEvent, listCommitments, recordCommitment,
-  type AppendCommitmentEventInput, type RadarCommitment, type RecordCommitmentInput,
+  appendCommitmentEvent, listCommitments, recordCommitment, recordCommitmentAdd,
+  type AppendCommitmentEventInput, type RadarCommitment, type RecordCommitmentAddInput,
+  type RecordCommitmentInput,
 } from './db/radar-commitment-repository.ts'
-import { CommitmentRequestError, parseAppendEvent, parseCreateCommitment } from './radar/commitment-request.ts'
+import {
+  CommitmentRequestError, parseAppendEvent, parseCommitmentAdd, parseCreateCommitment,
+} from './radar/commitment-request.ts'
 import { RANK_RULE_VERSION } from './radar/ranker.ts'
 import { buildRadarScorecards } from './radar/scorecard-service.ts'
 import { MINIMUM_INDEPENDENT_PERIODS } from './radar/scorecard.ts'
@@ -146,6 +149,7 @@ export interface RadarCommitmentApiService {
     => readonly RadarCommitment[] | Promise<readonly RadarCommitment[]>
   readonly create: (input: RecordCommitmentInput) => void | Promise<void>
   readonly appendEvent: (input: AppendCommitmentEventInput) => void | Promise<void>
+  readonly recordAdd: (input: RecordCommitmentAddInput) => void | Promise<void>
 }
 
 export function createSqliteRadarCommitmentService(
@@ -156,6 +160,7 @@ export function createSqliteRadarCommitmentService(
       listCommitments(database, options),
     create: (input: RecordCommitmentInput) => recordCommitment(database, input),
     appendEvent: (input: AppendCommitmentEventInput) => appendCommitmentEvent(database, input),
+    recordAdd: (input: RecordCommitmentAddInput) => recordCommitmentAdd(database, input),
   })
 }
 
@@ -587,6 +592,21 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
               return
             }
             writeJson(response, 201, { success: true, data: created })
+            return
+          }
+
+          if (route.kind === 'ADDS') {
+            await commitments.recordAdd(parseCommitmentAdd(body, {
+              commitmentId: route.id,
+              occurredAt: instant.toISOString(),
+              latestSessionDate,
+            }))
+            const added = await findRadarCommitment(commitments, route.id, latestSessionDate)
+            if (!added) {
+              writeApiError(response, 404, 'NOT_FOUND', '承诺不存在')
+              return
+            }
+            writeJson(response, 201, { success: true, data: added })
             return
           }
 
@@ -1857,6 +1877,7 @@ type RadarCommitmentRoute =
   | Readonly<{ kind: 'LIST'; status?: 'OPEN' | 'CLOSED' }>
   | Readonly<{ kind: 'CREATE' }>
   | Readonly<{ kind: 'EVENTS'; id: string }>
+  | Readonly<{ kind: 'ADDS'; id: string }>
 
 function parseRadarCommitmentRoute(raw: string | undefined, method: string | undefined): RadarCommitmentRoute {
   const requestTarget = raw ?? '/'
@@ -1884,6 +1905,9 @@ function parseRadarCommitmentRoute(raw: string | undefined, method: string | und
   if (parsed.search) throw new RequestBodyError(400, '承诺写入不能包含查询参数')
   if (segments.length === 2 && segments[1] === 'events') {
     return Object.freeze({ kind: 'EVENTS' as const, id: parseRadarCommitmentId(segments[0] ?? '') })
+  }
+  if (segments.length === 2 && segments[1] === 'adds') {
+    return Object.freeze({ kind: 'ADDS' as const, id: parseRadarCommitmentId(segments[0] ?? '') })
   }
   throw new RequestBodyError(404, '承诺接口不存在')
 }

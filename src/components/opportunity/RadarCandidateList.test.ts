@@ -173,3 +173,49 @@ test('详情面板由调用方注入，列表本身保持展示层', () => {
   assert.match(markup, /注入的详情/)
   assert.match(markup, /radar-candidate-split/)
 })
+
+test('默认视图是「今天变了」，不是全部——同一批名字每天再看一遍会让人不再看', () => {
+  const rows = [
+    candidate({ symbol: 'NEWONE', previousRank: null, rank: 1 }),
+    candidate({ symbol: 'UP', previousRank: 9, rank: 2 }),
+    candidate({ symbol: 'FLAT', previousRank: 3, rank: 3 }),
+    candidate({ symbol: 'DOWN', previousRank: 1, rank: 4 }),
+  ]
+  assert.deepEqual(filterCandidates(rows, 'CHANGED', []).map((row) => row.symbol), ['NEWONE', 'UP'])
+  const markup = render({ data: data(rows) })
+  assert.match(markup, /今天变了 2/)
+  assert.match(markup, /aria-pressed="true">今天变了/)
+  assert.doesNotMatch(markup, />FLAT</, '默认视图不显示名次没动的')
+})
+
+test('今天没有变化时明说这是事实而不是筛选出了问题', () => {
+  const unchanged = [candidate({ symbol: 'FLAT', previousRank: 3, rank: 3 })]
+  const markup = render({ data: data(unchanged) })
+  assert.match(markup, /今天没有新入榜，也没有排名上升/)
+  assert.match(markup, /这是事实，不是筛选出了问题/)
+  assert.match(markup, /保持现有仓位、继续持有现金/)
+  assert.match(markup, /完整的 264 条在「全部」里/)
+})
+
+test('完整名单仍然可达，只是退到次级视图', () => {
+  const rows = [candidate({ symbol: 'FLAT', previousRank: 3, rank: 3 })]
+  assert.match(render({ data: data(rows) }), /全部 264/)
+  assert.deepEqual(filterCandidates(rows, 'ALL', []).map((row) => row.symbol), ['FLAT'])
+})
+
+test('自动选中当前筛选下的第一条，不是全量第一条——否则详情栏显示列表里看不到的标的', () => {
+  const rows = [
+    candidate({ symbol: 'FLAT', previousRank: 1, rank: 1 }),
+    candidate({ symbol: 'UP', previousRank: 9, rank: 2 }),
+  ]
+  const selected: string[] = []
+  renderToStaticMarkup(createElement(RadarCandidateList, {
+    data: data(rows), loading: false, onRefresh: () => undefined,
+    onRecordCommitment: () => undefined, onOpenFullAnalysis: () => undefined,
+    ignoredSymbols: [], onIgnore: () => undefined,
+    onSelect: (symbol: string) => { selected.push(symbol) },
+  }))
+  // SSR 不跑 effect，所以这里固化的是「可见首条」的计算口径而非调用时机
+  assert.deepEqual(filterCandidates(rows, 'CHANGED', [])[0]?.symbol, 'UP',
+    '默认筛选下 FLAT 不可见，自动选中必须落在 UP 上')
+})

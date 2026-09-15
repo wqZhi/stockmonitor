@@ -111,10 +111,10 @@ test('网络异常被包成 RadarRequestError，不向上抛原始 TypeError', a
 
 test('事件追加的 URL 用承诺 ID，非法 ID 在发请求前就被拒', async () => {
   const captured: Captured[] = []
-  await appendRadarCommitmentEvent('commit-MU-2026-09-11-abc', { kind: 'REVIEW', thesisState: 'HOLDS' },
+  await appendRadarCommitmentEvent('commit-MU-2026-09-11-abc', { kind: 'REVIEW', thesisDirection: 'UNCHANGED' },
     stubFetch(201, { success: true, data: { id: 'commit-MU-2026-09-11-abc' } }, captured))
   assert.equal(captured[0].url, '/api/radar/commitments/commit-MU-2026-09-11-abc/events')
-  assert.deepEqual(captured[0].body, { kind: 'REVIEW', thesisState: 'HOLDS' })
+  assert.deepEqual(captured[0].body, { kind: 'REVIEW', thesisDirection: 'UNCHANGED' })
 
   // 与 requestOpportunityDetail 一致：ID 校验同步抛出，不构造 Promise 就先挡住
   assert.throws(

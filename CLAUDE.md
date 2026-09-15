@@ -23,7 +23,7 @@
 
 ```bash
 npm run dev          # 唯一日常入口：Web + API + Shadow worker + 健康检查 + 机会雷达 worker（ENABLE_OPPORTUNITY_RADAR=true 时）
-npm test             # 1077 tests（截至 2026-09-15）
+npm test             # 1090 tests（截至 2026-09-15）
 npm run build        # tsc -b && vite build
 npx tsc --noEmit     # 类型检查
 ```

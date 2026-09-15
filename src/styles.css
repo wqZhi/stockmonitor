@@ -1354,3 +1354,18 @@ button { cursor: pointer; }
   .radar-candidate-split { grid-template-columns: minmax(0,1fr); }
   .radar-detail { position: static; }
 }
+
+/* 机会雷达 · 加仓记录与入口 */
+.radar-commitment-adds { display: grid; gap: 5px; margin: 11px 0 0; padding: 10px 0 0; border-top: 1px solid #edf0f4; list-style: none; }
+.radar-commitment-adds li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 7px 9px; color: #35445a; background: #eef5f0; border-radius: 6px; font-size: 10px; }
+.radar-commitment-adds li > span:first-child { padding: 2px 6px; color: #17663e; background: #d9efe3; border-radius: 999px; font-size: 9px; font-weight: 800; }
+.radar-commitment-adds time { color: #3e4e64; font-weight: 700; }
+.radar-commitment-add-form { margin-top: 11px; padding: 11px 13px; background: #f7f9fc; border: 1px solid #e5eaf1; border-radius: 8px; }
+.radar-commitment-add-form > summary { color: #17663e; cursor: pointer; font-size: 11px; font-weight: 750; }
+.radar-commitment-add-form[open] > summary { margin-bottom: 9px; }
+.radar-commitment-add-form > p { margin: 0 0 9px; color: #6e7b8f; font-size: 10px; line-height: 1.7; }
+.radar-commitment-add-form > p strong { color: #35445a; }
+.radar-commitment-add-form > div { display: grid; grid-template-columns: minmax(90px,140px) 1fr auto; align-items: end; gap: 8px; }
+.radar-commitment-add-form button { min-height: 32px; padding: 7px 13px; color: #fff; background: #2f8f5b; border: 1px solid #2f8f5b; border-radius: 6px; font-size: 10px; font-weight: 800; }
+.radar-commitment-add-form button:disabled { color: #8c99a6; background: #eef1f5; border-color: #dfe4eb; }
+@media (max-width: 800px) { .radar-commitment-add-form > div { grid-template-columns: 1fr; } }

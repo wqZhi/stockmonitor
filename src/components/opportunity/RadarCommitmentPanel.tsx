@@ -2,11 +2,12 @@ import { useState } from 'react'
 
 import type {
   AppendRadarEventRequest,
+  RecordRadarAddRequest,
   CreateRadarCommitmentRequest,
   RadarCommitmentDto,
   RadarExitRuleDto,
   RadarProtocolDto,
-  RadarThesisStateDto,
+  RadarThesisDirectionDto,
 } from '../../api/radar'
 
 export interface RadarCommitmentPanelProps {
@@ -29,6 +30,7 @@ export interface RadarCommitmentPanelProps {
   readonly onRefresh: () => void
   readonly onCreate: (input: CreateRadarCommitmentRequest) => Promise<void>
   readonly onAppendEvent: (commitmentId: string, input: AppendRadarEventRequest) => Promise<void>
+  readonly onRecordAdd: (commitmentId: string, input: RecordRadarAddRequest) => Promise<void>
 }
 
 export function RadarCommitmentPanel(props: RadarCommitmentPanelProps) {
@@ -66,7 +68,9 @@ export function RadarCommitmentPanel(props: RadarCommitmentPanelProps) {
       ) : (
         <ul className="radar-commitment-list" aria-label="持仓中的承诺">
           {open.map((commitment) => (
-            <CommitmentRow key={commitment.id} commitment={commitment} onAppendEvent={props.onAppendEvent} />
+            <CommitmentRow key={commitment.id} commitment={commitment}
+              latestSessionDate={props.latestSessionDate}
+              onAppendEvent={props.onAppendEvent} onRecordAdd={props.onRecordAdd} />
           ))}
         </ul>
       )}
@@ -92,7 +96,9 @@ export function RadarCommitmentPanel(props: RadarCommitmentPanelProps) {
           <summary>已平仓 {closed.length} 条</summary>
           <ul className="radar-commitment-list" aria-label="已平仓的承诺">
             {closed.map((commitment) => (
-              <CommitmentRow key={commitment.id} commitment={commitment} onAppendEvent={props.onAppendEvent} />
+              <CommitmentRow key={commitment.id} commitment={commitment}
+                latestSessionDate={props.latestSessionDate}
+                onAppendEvent={props.onAppendEvent} onRecordAdd={props.onRecordAdd} />
             ))}
           </ul>
         </details>
@@ -245,13 +251,17 @@ function CommitmentForm({ draft, latestSessionDate, submitting, submitError, sub
   )
 }
 
-function CommitmentRow({ commitment, onAppendEvent }: {
+function CommitmentRow({ commitment, latestSessionDate, onAppendEvent, onRecordAdd }: {
   readonly commitment: RadarCommitmentDto
+  readonly latestSessionDate: string
   readonly onAppendEvent: (commitmentId: string, input: AppendRadarEventRequest) => Promise<void>
+  readonly onRecordAdd: (commitmentId: string, input: RecordRadarAddRequest) => Promise<void>
 }) {
-  const [thesisState, setThesisState] = useState<RadarThesisStateDto>('HOLDS')
+  const [thesisDirection, setThesisDirection] = useState<RadarThesisDirectionDto>('UNCHANGED')
   const [note, setNote] = useState('')
   const [exitPrice, setExitPrice] = useState('')
+  const [addPrice, setAddPrice] = useState('')
+  const [addReason, setAddReason] = useState('')
   const triggered = commitment.events.find((event) => event.kind === 'EXIT_RULE_TRIGGERED')
 
   return (
@@ -291,7 +301,7 @@ function CommitmentRow({ commitment, onAppendEvent }: {
           {commitment.events.map((event) => (
             <li key={event.id}>
               <span>{eventKindLabel(event.kind)}</span>
-              {event.thesisState && <span>{thesisStateLabel(event.thesisState)}</span>}
+              {event.thesisDirection && <span>{thesisDirectionLabel(event.thesisDirection)}</span>}
               <time dateTime={event.occurredAt}>{event.sessionDate ?? event.occurredAt.slice(0, 10)}</time>
               {event.note && <span>{event.note}</span>}
             </li>
@@ -299,11 +309,51 @@ function CommitmentRow({ commitment, onAppendEvent }: {
         </ol>
       )}
 
+      {commitment.adds.length > 0 && (
+        <ol className="radar-commitment-adds" aria-label={`${commitment.ticker} 加仓记录`}>
+          {commitment.adds.map((add) => (
+            <li key={add.id}>
+              <span>加仓</span>
+              <time dateTime={add.occurredAt}>{add.sessionDate}</time>
+              <span>{add.price}</span>
+              <span>{add.reason}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {commitment.status === 'OPEN' && (
+        <details className="radar-commitment-add-form">
+          <summary>记录一次加仓</summary>
+          <p>
+            只记录「你在哪一天、什么价位、因为什么加的」。
+            <strong>不记金额</strong>——买多少归个性化决策。
+          </p>
+          <div>
+            <label>加仓价
+              <input type="number" step="0.01" min="0.01" value={addPrice}
+                onChange={(event) => setAddPrice(event.target.value)} />
+            </label>
+            <label>为什么加
+              <input value={addReason} onChange={(event) => setAddReason(event.target.value)} maxLength={4000} />
+            </label>
+            <button type="button" disabled={!(Number(addPrice) > 0) || addReason.trim().length === 0}
+              onClick={() => void onRecordAdd(commitment.id, {
+                sessionDate: latestSessionDate, price: Number(addPrice), reason: addReason.trim(),
+              }).catch(() => undefined)}>记录加仓</button>
+          </div>
+        </details>
+      )}
+
       {commitment.status === 'OPEN' && (
         <div className="radar-commitment-actions">
           <label>论点现在怎样
-            <select value={thesisState} onChange={(event) => setThesisState(event.target.value as RadarThesisStateDto)}>
-              <option value="HOLDS">仍然成立</option>
+            <select value={thesisDirection}
+              onChange={(event) => setThesisDirection(event.target.value as RadarThesisDirectionDto)}>
+              {/* 「强化」与「仍然成立」必须分开：逻辑在强化时的回撤和逻辑走平时的
+                  回撤，意思完全不同，而帮用户拿住正需要这个区分。 */}
+              <option value="STRENGTHENED">进一步强化</option>
+              <option value="UNCHANGED">仍然成立</option>
               <option value="WEAKENED">已经减弱</option>
               <option value="BROKEN">已经不成立</option>
             </select>
@@ -312,7 +362,7 @@ function CommitmentRow({ commitment, onAppendEvent }: {
             <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={4000} />
           </label>
           <button type="button" className="secondary-button" onClick={() => void onAppendEvent(commitment.id, {
-            kind: 'REVIEW', thesisState, ...(note.trim() ? { note: note.trim() } : {}),
+            kind: 'REVIEW', thesisDirection, ...(note.trim() ? { note: note.trim() } : {}),
           }).catch(() => undefined)}>记录复核</button>
           <label>平仓价
             <input type="number" step="0.01" min="0.01" value={exitPrice}
@@ -370,9 +420,10 @@ function eventKindLabel(kind: RadarCommitmentDto['events'][number]['kind']): str
   }
 }
 
-function thesisStateLabel(state: RadarThesisStateDto): string {
-  switch (state) {
-    case 'HOLDS': return '论点仍然成立'
+function thesisDirectionLabel(direction: RadarThesisDirectionDto): string {
+  switch (direction) {
+    case 'STRENGTHENED': return '论点进一步强化'
+    case 'UNCHANGED': return '论点仍然成立'
     case 'WEAKENED': return '论点已经减弱'
     case 'BROKEN': return '论点已经不成立'
   }
