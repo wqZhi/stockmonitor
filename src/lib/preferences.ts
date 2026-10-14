@@ -1,5 +1,5 @@
 export type DashboardMode = 'quick' | 'advanced' | 'personalized'
-export type AppWorkspace = DashboardMode | 'wheel' | 'radar'
+export type AppWorkspace = DashboardMode | 'wheel' | 'radar' | 'dip' | 'plan'
 
 export const DASHBOARD_MODE_STORAGE_KEY = 'market-signal-radar:dashboard-mode:v1'
 export const APP_WORKSPACE_STORAGE_KEY = 'market-signal-radar:workspace:v1'
@@ -9,7 +9,7 @@ export function parseDashboardMode(value: string | null): DashboardMode {
 }
 
 export function parseAppWorkspace(value: string | null): AppWorkspace {
-  if (value === 'wheel' || value === 'radar') return value
+  if (value === 'wheel' || value === 'radar' || value === 'dip' || value === 'plan') return value
   return parseDashboardMode(value)
 }
 

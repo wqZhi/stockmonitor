@@ -29,15 +29,19 @@ export interface WheelHeaderMarketState {
 export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWorkspaceChange, onOpenSettings, meta, loading, error, failedProviders, staleSince, wheelMarket, opportunityRadarEnabled = false }: HeaderProps) {
   const workspace = requestedWorkspace ?? mode
   const isWheel = workspace === 'wheel'
-  const isRadar = workspace === 'radar'
+  const isDip = workspace === 'plan'
+  // 我的定投与雷达一样不依赖看板数据，头部按「本地研究」显示。
+  const isRadar = workspace === 'radar' || isDip
   const changeWorkspace = onWorkspaceChange
     ?? ((nextWorkspace: AppWorkspace) => {
-      if (nextWorkspace !== 'wheel' && nextWorkspace !== 'radar') onModeChange(nextWorkspace)
+      if (nextWorkspace !== 'wheel' && nextWorkspace !== 'radar' && nextWorkspace !== 'dip' && nextWorkspace !== 'plan') onModeChange(nextWorkspace)
     })
   const providerFailures = isWheel || isRadar ? [] : failedProviders?.length
     ? failedProviders
     : (meta?.providers.filter((provider) => !provider.ok) ?? [])
-  const updated = isRadar
+  const updated = isDip
+    ? '打开页面时读取'
+    : isRadar
     ? '收盘后更新'
     : isWheel
     ? wheelMarket?.marketDataAt ? formatEastern(wheelMarket.marketDataAt) : '尚未获取行情'
@@ -72,23 +76,18 @@ export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWo
           <span>本地运行 · 仅供研究</span>
         </div>
         <nav className="mode-switcher" aria-label="应用工作区">
-          <button type="button" aria-pressed={workspace === 'quick'} className={workspace === 'quick' ? 'is-active' : ''} onClick={() => changeWorkspace('quick')}>
-            快速看板
-          </button>
-          <button type="button" aria-pressed={workspace === 'advanced'} className={workspace === 'advanced' ? 'is-active' : ''} onClick={() => changeWorkspace('advanced')}>
-            全面分析
-          </button>
-          <button type="button" aria-pressed={workspace === 'personalized'} className={workspace === 'personalized' ? 'is-active' : ''} onClick={() => changeWorkspace('personalized')}>
-            个性化决策
-          </button>
-          <button type="button" aria-pressed={workspace === 'wheel'} className={workspace === 'wheel' ? 'is-active' : ''} onClick={() => changeWorkspace('wheel')}>
-            Wheel 工具
+          {/* 2026-10-14 删减：快速看板、全面分析、个性化决策、加仓提醒已隐藏，代码保留。 */}
+          <button type="button" aria-pressed={isDip} className={isDip ? 'is-active' : ''} onClick={() => changeWorkspace('plan')}>
+            我的定投
           </button>
           {opportunityRadarEnabled && (
-            <button type="button" aria-pressed={isRadar} className={isRadar ? 'is-active' : ''} onClick={() => changeWorkspace('radar')}>
+            <button type="button" aria-pressed={workspace === 'radar'} className={workspace === 'radar' ? 'is-active' : ''} onClick={() => changeWorkspace('radar')}>
               机会雷达
             </button>
           )}
+          <button type="button" aria-pressed={workspace === 'wheel'} className={workspace === 'wheel' ? 'is-active' : ''} onClick={() => changeWorkspace('wheel')}>
+            Wheel 工具
+          </button>
         </nav>
         <div className="header-status">
           <button type="button" className="header-provider-status" aria-label={providerStatusLabel} onClick={onOpenSettings}>
@@ -96,7 +95,9 @@ export function Header({ mode, workspace: requestedWorkspace, onModeChange, onWo
               ? wheelMarket?.error ? 'status-dot-error' : wheelMarket?.configured ? 'status-dot-live' : 'status-dot-demo'
               : error ? 'status-dot-error' : meta?.status === 'live' ? 'status-dot-live' : 'status-dot-demo'}`} /> {statusLabel}
           </button>
-          <span><i className="status-dot" /> {isRadar
+          <span><i className="status-dot" /> {isDip
+            ? '只提醒 · 不下单'
+            : isRadar
             ? 'rank-v1 机械筛选 · UNVALIDATED'
             : isWheel ? '不会提交订单' : meta?.marketSession ?? '状态未知'}</span>
           <span className="header-time">更新：{updated}</span>

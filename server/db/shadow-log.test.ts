@@ -4,7 +4,7 @@ import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
-import { RADAR_DETECTOR_RANKING_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v31-radar-detector-rankings.ts'
+import { DCA_PLAN_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v33-dca-plan.ts'
 import {
   getLatestCompletedSchedulerShadowState,
   getLatestShadowState,

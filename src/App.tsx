@@ -11,6 +11,7 @@ import { WatchlistBar } from './components/WatchlistBar'
 import { WatchlistManager } from './components/WatchlistManager'
 import { WheelWorkspace } from './components/wheel/WheelWorkspace'
 import { OpportunityRadarWorkspace } from './components/opportunity/OpportunityRadarWorkspace'
+import { PlanWorkspace } from './components/plan/PlanWorkspace'
 import { RadarAttentionBar } from './components/opportunity/RadarAttentionBar'
 import { RadarScorecardPanel } from './components/opportunity/RadarScorecardPanel'
 import { deriveAttentionItems } from './components/opportunity/radar-attention'
@@ -52,7 +53,7 @@ function App() {
   const [workspace, setWorkspace] = useState<AppWorkspace>(() => resolveAvailableWorkspace(readAppWorkspace(), opportunityRadarEnabled))
   const [mode, setMode] = useState<DashboardMode>(() => {
     const initialWorkspace = readAppWorkspace()
-    return initialWorkspace === 'wheel' || initialWorkspace === 'radar' ? readDashboardMode() : initialWorkspace
+    return initialWorkspace === 'wheel' || initialWorkspace === 'radar' || initialWorkspace === 'dip' || initialWorkspace === 'plan' ? readDashboardMode() : initialWorkspace
   })
   const [refreshIntervalMs, setRefreshIntervalMs] = useState<RefreshIntervalMs>(readRefreshIntervalMs)
   const [wheelStrategy, setWheelStrategy] = useState<WheelStrategy>('CASH_SECURED_PUT')
@@ -116,7 +117,7 @@ function App() {
     if (nextWorkspace === 'radar' && !opportunityRadarEnabled) return
     setWorkspace(nextWorkspace)
     saveAppWorkspace(nextWorkspace)
-    if (nextWorkspace !== 'wheel' && nextWorkspace !== 'radar') {
+    if (nextWorkspace !== 'wheel' && nextWorkspace !== 'radar' && nextWorkspace !== 'dip' && nextWorkspace !== 'plan') {
       setMode(nextWorkspace)
       saveDashboardMode(nextWorkspace)
     }
@@ -125,6 +126,32 @@ function App() {
   const changeRefreshInterval = (nextIntervalMs: RefreshIntervalMs) => {
     setRefreshIntervalMs(nextIntervalMs)
     saveRefreshIntervalMs(nextIntervalMs)
+  }
+
+  if (workspace === 'plan') {
+    return (
+      <div className="app-shell">
+        <Header
+          mode={mode}
+          workspace={workspace}
+          onModeChange={changeMode}
+          onWorkspaceChange={changeWorkspace}
+          onOpenSettings={() => setSettingsOpen(true)}
+          loading={false}
+          opportunityRadarEnabled={opportunityRadarEnabled}
+        />
+        <main className="dashboard-shell">
+          <PlanWorkspace />
+        </main>
+        <SettingsDrawer
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          providers={dashboard.data?.meta.providers}
+          refreshIntervalMs={refreshIntervalMs}
+          onRefreshIntervalChange={changeRefreshInterval}
+        />
+      </div>
+    )
   }
 
   if (isWheel) {
@@ -449,10 +476,17 @@ function App() {
 
 export default App
 
+/**
+ * 2026-10-14 删减：快速看板、全面分析、个性化决策、加仓提醒从导航隐藏（代码与数据保留）。
+ * 回测显示它们作为买卖信号没有择时能力；存在本地偏好里的旧选择一律落到「我的定投」。
+ */
+const HIDDEN_WORKSPACES: ReadonlySet<AppWorkspace> = new Set(['quick', 'advanced', 'personalized', 'dip'])
+
 export function resolveAvailableWorkspace(workspace: AppWorkspace, opportunityRadarEnabled: boolean): AppWorkspace {
-  return workspace === 'radar' && !opportunityRadarEnabled ? 'quick' : workspace
+  if (HIDDEN_WORKSPACES.has(workspace)) return 'plan'
+  return workspace === 'radar' && !opportunityRadarEnabled ? 'plan' : workspace
 }
 
 export function shouldRequestDashboardForWorkspace(workspace: AppWorkspace): boolean {
-  return workspace !== 'wheel' && workspace !== 'radar'
+  return workspace !== 'wheel' && workspace !== 'radar' && workspace !== 'dip' && workspace !== 'plan'
 }

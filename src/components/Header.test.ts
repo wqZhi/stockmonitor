@@ -5,14 +5,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { Header } from './Header.tsx'
 
-test('header exposes three labelled modes and identifies personalized as selected', () => {
+// 2026-10-14 删减：导航只剩我的定投、机会雷达（开关控制）、Wheel 工具。
+test('header shows only the plan, radar and wheel workspaces; the retired ones are hidden', () => {
   const html = renderToStaticMarkup(createElement(Header, {
-    mode: 'personalized', onModeChange: () => undefined, onOpenSettings: () => undefined, loading: false,
+    workspace: 'plan', mode: 'quick', onWorkspaceChange: () => undefined,
+    onModeChange: () => undefined, onOpenSettings: () => undefined, loading: false, opportunityRadarEnabled: true,
   }))
-  assert.match(html, /快速看板/)
-  assert.match(html, /全面分析/)
-  assert.match(html, /个性化决策/)
-  assert.match(html, /aria-pressed="true" class="is-active">个性化决策/)
+  assert.match(html, /aria-pressed="true" class="is-active">我的定投/)
+  assert.match(html, /机会雷达/)
+  assert.match(html, /Wheel 工具/)
+  assert.doesNotMatch(html, /快速看板|全面分析|个性化决策|加仓提醒/)
 })
 
 test('header exposes Wheel as a separate fourth workspace', () => {

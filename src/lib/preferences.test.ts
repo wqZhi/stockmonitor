@@ -28,6 +28,7 @@ test('recognizes Wheel as a separate application workspace', () => {
   assert.equal(parseAppWorkspace('personalized'), 'personalized')
   assert.equal(parseAppWorkspace('wheel'), 'wheel')
   assert.equal(parseAppWorkspace('radar'), 'radar')
+  assert.equal(parseAppWorkspace('plan'), 'plan')
   assert.equal(parseAppWorkspace('legacy'), 'quick')
 })
 

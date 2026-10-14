@@ -24,6 +24,7 @@ const OPPORTUNITY_TREND_ENTRY = fileURLToPath(new URL('./opportunity-trend.ts', 
 const OPPORTUNITY_WORKER_ENTRY = fileURLToPath(new URL('./opportunity-worker.ts', import.meta.url))
 const RADAR_EXIT_CHECK_ENTRY = fileURLToPath(new URL('./radar-exit-check.ts', import.meta.url))
 const RADAR_RANK_ENTRY = fileURLToPath(new URL('./radar-rank.ts', import.meta.url))
+const ROTATION_ENTRY = fileURLToPath(new URL('./rotation-record.ts', import.meta.url))
 
 const commands: Readonly<Record<DevChildName, DevCommand>> = Object.freeze({
   WEB: Object.freeze({ command: process.execPath, args: Object.freeze([VITE_ENTRY]) }),
@@ -58,6 +59,10 @@ const commands: Readonly<Record<DevChildName, DevCommand>> = Object.freeze({
   RADAR_RANK: Object.freeze({
     command: process.execPath,
     args: Object.freeze(['--import', 'tsx', RADAR_RANK_ENTRY]),
+  }),
+  ROTATION: Object.freeze({
+    command: process.execPath,
+    args: Object.freeze(['--import', 'tsx', ROTATION_ENTRY]),
   }),
 })
 

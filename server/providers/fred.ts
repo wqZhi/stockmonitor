@@ -95,6 +95,20 @@ export class FredProvider {
     }
   }
 
+  /** 整段日频序列，升序。缺失值（FRED 的 "."）被丢弃，不补。 */
+  async getSeries(seriesId: string, start: string): Promise<readonly { readonly date: string; readonly value: number }[]> {
+    if (!this.apiKey) throw new Error('缺少 FRED API 密钥')
+    const url = new URL('https://api.stlouisfed.org/fred/series/observations')
+    url.searchParams.set('series_id', seriesId)
+    url.searchParams.set('api_key', this.apiKey)
+    url.searchParams.set('file_type', 'json')
+    url.searchParams.set('observation_start', start)
+    const payload = await fetchJson(url)
+    const observations = payload && typeof payload === 'object' ? (payload as { observations?: unknown }).observations : undefined
+    if (!Array.isArray(observations)) throw new Error(`FRED ${seriesId} 响应格式无效`)
+    return parseValidObservations(observations)
+  }
+
   private observationsUrl(series: 'VIXCLS' | 'VXNCLS'): URL {
     const url = new URL('https://api.stlouisfed.org/fred/series/observations')
     url.searchParams.set('series_id', series)

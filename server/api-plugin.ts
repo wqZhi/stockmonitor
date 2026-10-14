@@ -2,7 +2,6 @@ import type { Plugin } from 'vite'
 
 import type { DashboardApiError, DashboardApiResponse } from '../src/api/dashboard.ts'
 import type { SettingsPayload } from '../src/api/settings.ts'
-import { easternSessionDate } from '../src/lib/eastern-session.ts'
 import { normalizeMarketSymbol } from '../src/types.ts'
 import {
   loadRuleConfig,
@@ -19,6 +18,14 @@ import { getSignalDatabase, openSignalDatabase } from './db/database.ts'
 import { SqliteWatchlistRepository, type NewWatchlistItem, type WatchlistItem } from './db/watchlist-repository.ts'
 import { MassiveProvider } from './providers/massive.ts'
 import { AlpacaProvider } from './providers/alpaca.ts'
+import { buildDipReport, DIP_SYMBOLS } from './dip/dip-plan.ts'
+import { FredProvider } from './providers/fred.ts'
+import { SqliteRotationRepository } from './db/rotation-repository.ts'
+import { buildRotationReport, loadRotationBars } from './dip/rotation-service.ts'
+import { SqliteDcaPlanRepository } from './db/dca-plan-repository.ts'
+import { buildPlanReport } from './plan/plan-service.ts'
+import { normalizeWeights } from './plan/mix.ts'
+import { easternSessionDate } from '../src/lib/eastern-session.ts'
 import { AlpacaWheelReader, type AlpacaWheelReaderApi, type WheelOptionStrategy } from './providers/alpaca-wheel.ts'
 import { buildWatchlistQuotes } from './market/watchlist-quotes.ts'
 import { SqlitePersonalizationRepository } from './db/personalization-repository.ts'
@@ -1022,6 +1029,103 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
           return
         }
         writeJson(response, 200, { success: true, data: await getWatchlists().getDefault() })
+      })
+
+      // FRED 两条序列日更一次，DTB3 全量约 5 秒，缓存 6 小时；有失败则不缓存。
+      let dipFredCache: { expiresAt: number; promise: ReturnType<typeof loadDipFred> } | undefined
+      const loadDipFred = () => {
+        const fred = new FredProvider(config.fredApiKey)
+        return Promise.allSettled([fred.getSeries('DTB3', '1985-01-01'), fred.getSeries('NASDAQ100', '1986-01-01')])
+      }
+      server.middlewares.use('/api/dip', async (request, response) => {
+        if (request.method !== 'GET') {
+          writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '只支持 GET 请求')
+          return
+        }
+        if (!dipFredCache || dipFredCache.expiresAt < Date.now()) dipFredCache = { expiresAt: Date.now() + 6 * 3_600_000, promise: loadDipFred() }
+        const fredPromise = dipFredCache.promise
+        const provider = new AlpacaProvider({ keyId: config.alpacaKeyId, secretKey: config.alpacaSecretKey })
+        // Alpaca SIP 日线最早到 2016 年；前 252 根用于 52 周高点，回测实际从 2017 年开始。
+        const result = await provider.getBars([...DIP_SYMBOLS], '1Day', new Date('2016-01-01T00:00:00Z'), new Date(Date.now() - 16 * 60_000))
+        if (!result.status.ok || !result.data) {
+          writeApiError(response, 503, 'MARKET_DATA_UNAVAILABLE', `行情不可用：${result.status.message}`)
+          return
+        }
+        // 利率与长历史都是旁路：失败只降级对应部分，页面会明示（利率按 0 计 / 长历史缺失）。
+        const [cashRates, ndx] = await fredPromise
+        if (cashRates.status === 'rejected' || ndx.status === 'rejected') dipFredCache = undefined
+        try {
+          writeJson(response, 200, { success: true, data: buildDipReport(result.data, {
+            ...(cashRates.status === 'fulfilled' ? { cashRates: cashRates.value } : {}),
+            ...(ndx.status === 'fulfilled' ? { ndx: ndx.value } : { longHistoryError: ndx.reason instanceof Error ? ndx.reason.message : 'FRED 不可用' }),
+          }) })
+        } catch (error) {
+          writeApiError(response, 503, 'INSUFFICIENT_HISTORY', error instanceof Error ? error.message : '历史数据不足')
+        }
+      })
+
+      // 「我的定投」：子路径先注册，/api/plan 本身只接受精确路径。
+      const planRepository = () => new SqliteDcaPlanRepository(getSignalDatabase())
+      const planWrite = async (
+        request: import('node:http').IncomingMessage,
+        response: import('node:http').ServerResponse,
+        action: (body: unknown) => void,
+      ) => {
+        if (request.method !== 'POST') {
+          writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '只支持 POST 请求')
+          return
+        }
+        const originError = validateSettingsOrigin(request)
+        if (originError) {
+          writeApiError(response, 403, 'ORIGIN_FORBIDDEN', originError)
+          return
+        }
+        try {
+          action(await readJsonBody(request, 4_096))
+          writeJson(response, 200, { success: true })
+        } catch (error) {
+          const status = error instanceof RequestBodyError ? error.status : 400
+          writeApiError(response, status, 'PLAN_INVALID', error instanceof Error ? error.message : '请求无效')
+        }
+      }
+      server.middlewares.use('/api/plan/settings', (request, response) => planWrite(request, response, (body) => {
+        const { monthlyAmount, weights } = (body ?? {}) as { monthlyAmount?: unknown; weights?: unknown }
+        if (typeof monthlyAmount !== 'number' || !Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || monthlyAmount > 1_000_000) {
+          throw new Error('每月金额必须在 0 到 1,000,000 之间')
+        }
+        planRepository().save(Math.round(monthlyAmount * 100) / 100, normalizeWeights(weights), new Date())
+      }))
+      server.middlewares.use('/api/plan/log', (request, response) => planWrite(request, response, () => {
+        const repository = planRepository()
+        const plan = repository.current()
+        if (!plan) throw new Error('还没有保存定投配置')
+        // 只能记本月：纪律记录不补记过去，也不预记未来。
+        if (!repository.record(easternSessionDate().slice(0, 7), plan, new Date())) throw new Error('本月已经记录过')
+      }))
+      server.middlewares.use('/api/plan', async (request, response) => {
+        if (request.method !== 'GET' || !hasExactMountedPath(request.url)) {
+          writeApiError(response, request.method !== 'GET' ? 405 : 404, request.method !== 'GET' ? 'METHOD_NOT_ALLOWED' : 'NOT_FOUND', request.method !== 'GET' ? '只支持 GET 请求' : '接口不存在')
+          return
+        }
+        try {
+          const alpaca = new AlpacaProvider({ keyId: config.alpacaKeyId, secretKey: config.alpacaSecretKey })
+          writeJson(response, 200, { success: true, data: await buildPlanReport(planRepository(), alpaca, new FredProvider(config.fredApiKey)) })
+        } catch (error) {
+          writeApiError(response, 503, 'PLAN_UNAVAILABLE', error instanceof Error ? error.message : '我的定投不可用')
+        }
+      })
+
+      server.middlewares.use('/api/rotation', async (request, response) => {
+        if (request.method !== 'GET') {
+          writeApiError(response, 405, 'METHOD_NOT_ALLOWED', '只支持 GET 请求')
+          return
+        }
+        try {
+          const bars = await loadRotationBars(new AlpacaProvider({ keyId: config.alpacaKeyId, secretKey: config.alpacaSecretKey }))
+          writeJson(response, 200, { success: true, data: buildRotationReport(new SqliteRotationRepository(getSignalDatabase()), bars) })
+        } catch (error) {
+          writeApiError(response, 503, 'ROTATION_UNAVAILABLE', error instanceof Error ? error.message : '行业轮动账本不可用')
+        }
       })
 
       server.middlewares.use('/api/dashboard', async (request, response) => {

@@ -1,7 +1,7 @@
 import { planShadowAutomation, type ShadowAutomationState } from './shadow-automation.ts'
 
 export type DevChildName = 'WEB' | 'SHADOW' | 'OPPORTUNITY' | 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND'
-  | 'RADAR_CHECK' | 'RADAR_RANK'
+  | 'RADAR_CHECK' | 'RADAR_RANK' | 'ROTATION'
 
 /** Long-running children supervised with restart backoff; both are noncritical bypasses. */
 type ResidentName = 'SHADOW' | 'OPPORTUNITY'
@@ -153,7 +153,7 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
   const residents = [createResident('SHADOW')]
 
   const runOneShot = (
-    name: 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND' | 'RADAR_CHECK' | 'RADAR_RANK',
+    name: 'HEALTH' | 'REPORT' | 'RESEARCH' | 'TREND' | 'RADAR_CHECK' | 'RADAR_RANK' | 'ROTATION',
     command: DevCommand,
     onOperationalFailure?: () => void,
   ) => {
@@ -225,6 +225,9 @@ export function createDevSupervisor(dependencies: DevSupervisorDependencies): De
         })
       })
     }
+    // 行业轮动前向账本：与雷达无关，不受 opportunityEnabled 控制。幂等，失败不回滚日期——
+    // 到期月份的决策只依赖上月收盘，下一个收盘后窗口会补上。
+    if (plan.researchDate) runOneShot('ROTATION', dependencies.commands.ROTATION)
     // 价格趋势线的 913-session 验证显示择时超额≈0，且该验证的 20 只标的全部是今天还活着的
     // 半导体——生存偏差是顺风的，顺风仍无成绩。日更停止；replay/soak/report CLI 保留，
     // 因为它是本项目唯一走完完整验证流程的实现，rank-v1 将来要照它建。

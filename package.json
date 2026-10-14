@@ -23,7 +23,10 @@
     "report:benchmark": "node --import tsx scripts/outcome-benchmark-report.ts",
     "replay:votes": "node --import tsx scripts/vote-replay-report.ts",
     "radar:rank": "node --import tsx scripts/radar-rank.ts",
-    "radar:check": "node --import tsx scripts/radar-exit-check.ts"
+    "radar:check": "node --import tsx scripts/radar-exit-check.ts",
+    "smart:entry": "node --import tsx scripts/smart-entry.ts",
+    "allocation:test": "node --import tsx scripts/allocation-test.ts",
+    "rotation:record": "node --import tsx scripts/rotation-record.ts"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

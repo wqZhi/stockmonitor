@@ -35,6 +35,7 @@ const COMMANDS: Readonly<Record<DevChildName, DevCommand>> = {
   TREND: { command: 'node', args: ['opportunity-trend.ts'] },
   RADAR_CHECK: { command: 'node', args: ['radar-exit-check.ts'] },
   RADAR_RANK: { command: 'node', args: ['radar-rank.ts'] },
+  ROTATION: { command: 'node', args: ['rotation-record.ts'] },
 }
 const OFF_HOURS_NOW = () => new Date('2026-08-02T12:00:00.000Z')
 
@@ -222,14 +223,20 @@ test('retries an insufficient report but preserves a final HOLD result', async (
   const finalHold = fakeChild('REPORT')
   const reports = [insufficient, finalHold]
   const research = fakeChild('RESEARCH')
+  const rotation = fakeChild('ROTATION')
   let now = new Date('2026-08-03T20:20:00.000Z')
   let reportSpawns = 0
+  let rotationSpawns = 0
   const supervisor = createDevSupervisor({
     commands: COMMANDS,
     spawn: (name) => {
       if (name === 'WEB') return web.child
       if (name === 'SHADOW') return shadow.child
       if (name === 'RESEARCH') return research.child
+      if (name === 'ROTATION') {
+        rotationSpawns += 1
+        return rotation.child
+      }
       reportSpawns += 1
       return reports.shift()?.child ?? finalHold.child
     },
@@ -249,8 +256,10 @@ test('retries an insufficient report but preserves a final HOLD result', async (
   now = new Date('2026-08-03T20:30:00.000Z')
   await supervisor.runMaintenance()
   assert.equal(reportSpawns, 2)
+  assert.equal(rotationSpawns, 1, '行业轮动账本跟随收盘后窗口，且不受雷达开关控制')
 
   const stopping = supervisor.stop()
+  rotation.exit.resolve(0)
   research.exit.resolve(0)
   shadow.exit.resolve(0)
   web.exit.resolve(0)
@@ -517,6 +526,7 @@ test('a shadow process that survives the stability window resets the consecutive
 
 test('retries an automatic report when the report process fails to spawn', async () => {
   const web = fakeChild('WEB')
+  const other = fakeChild('ROTATION')
   const shadow = fakeChild('SHADOW')
   const report = fakeChild('REPORT')
   const research = fakeChild('RESEARCH')
@@ -532,7 +542,7 @@ test('retries an automatic report when the report process fails to spawn', async
         return report.child
       }
       if (name === 'RESEARCH') return research.child
-      return fakeChild('HEALTH').child
+      return other.child
     },
     now: () => new Date('2026-08-03T20:20:00.000Z'),
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
@@ -549,12 +559,14 @@ test('retries an automatic report when the report process fails to spawn', async
   report.exit.resolve(0)
   research.exit.resolve(0)
   shadow.exit.resolve(0)
+  other.exit.resolve(0)
   web.exit.resolve(0)
   await stopping
 })
 
 test('runs daily research once with the due NYSE date and retries after an operational failure', async () => {
   const web = fakeChild('WEB')
+  const other = fakeChild('ROTATION')
   const shadow = fakeChild('SHADOW')
   const report = fakeChild('REPORT')
   const failedResearch = fakeChild('RESEARCH')
@@ -569,7 +581,7 @@ test('runs daily research once with the due NYSE date and retries after an opera
       if (name === 'SHADOW') return shadow.child
       if (name === 'REPORT') return report.child
       if (name === 'RESEARCH') return researches.shift()?.child ?? retriedResearch.child
-      return fakeChild('HEALTH').child
+      return other.child
     },
     now: () => new Date('2026-08-14T20:20:00.000Z'),
     logger: { info: () => undefined, warn: () => undefined, error: () => undefined },
@@ -592,6 +604,7 @@ test('runs daily research once with the due NYSE date and retries after an opera
   retriedResearch.exit.resolve(0)
   report.exit.resolve(0)
   shadow.exit.resolve(0)
+  other.exit.resolve(0)
   web.exit.resolve(0)
   await stopping
 })
