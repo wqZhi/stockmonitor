@@ -135,7 +135,7 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
       <header className="opportunity-section-heading">
         <div>
           <h2 id="radar-candidates-title">今日候选</h2>
-          <p>{snapshot.sessionDate} 收盘 · {snapshot.ruleVersion} · 前向样本 {props.data?.forwardSessions ?? 0} 个交易日</p>
+          <p>{snapshot.sessionDate} 收盘 · 延迟约 15 分钟 · 收盘后更新</p>
         </div>
         <button type="button" className="secondary-button" onClick={props.onRefresh} disabled={props.loading}>刷新</button>
       </header>
@@ -149,13 +149,6 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
           .join(' · ')}
         ）→ {snapshot.scoredSize} 只可评分
       </p>
-
-      <nav className="radar-lane-tabs" aria-label="机会线">
-        <button type="button" aria-pressed>近期机会</button>
-        <button type="button" disabled title="需要行业数据与估值锚，均未接入">
-          长期大机会 · 未实现
-        </button>
-      </nav>
 
       <nav className="radar-candidate-filters" aria-label="候选筛选">
         <button type="button" aria-pressed={filter === 'CHANGED'} onClick={() => setFilter('CHANGED')}>今天变了 {changedCount}</button>
@@ -203,32 +196,33 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
                 aria-pressed={candidate.symbol === props.selectedSymbol}
                 onClick={() => props.onSelect(candidate.symbol)}
               >
-                <span className="radar-candidate-rank">{candidate.rank}</span>
+                {/* 首字母圆标代替公司 logo：没有 logo 数据源，而外部图片在本地环境也取不到。
+                    编一个品牌标记比留空更糟。 */}
+                <span className="radar-monogram" aria-hidden="true">{candidate.symbol.slice(0, 2)}</span>
                 <span className="radar-candidate-identity">
                   <strong>{candidate.symbol}</strong>
                   {/* 名称缺失就不渲染这一行：代码本身是身份，没人会以为名字被「量」过，
                       而 25 行都写「名称未记录」只是噪声。 */}
                   {candidate.companyName && <small>{candidate.companyName}</small>}
-                  <small>{rankMoveLabel(candidate)} · 入榜 {candidate.sessionsOnList} 个交易日</small>
+                  <small className="radar-candidate-facts">
+                    12-1 {pct(candidate.momentum12_1)} · 距均线 {pct(candidate.distanceToSma)}
+                    {' · '}{rankMoveLabel(candidate)}
+                  </small>
+                </span>
+                <span className="radar-candidate-score">
+                  <b>{candidate.rank}</b>
+                  <small>名次</small>
+                </span>
+                <span className={`radar-candidate-change ${candidate.return63 >= 0 ? 'is-up' : 'is-down'}`}
+                  title={candidate.return63 < 0 ? '最近一个季度在回落；12-1 动量来自更早的行情' : undefined}>
+                  <b>{pct(candidate.return63)}</b>
+                  <small>63 日</small>
+                  {/* 颜色不单独承载信息：色盲与读屏用户必须也能拿到「在回落」这件事 */}
+                  {candidate.return63 < 0 && <span className="sr-only">（最近一个季度在回落）</span>}
                 </span>
               </button>
-              <dl className="radar-candidate-metrics">
-                <div><dt>12-1 动量</dt><dd>{percent(candidate.momentum12_1)}</dd></div>
-                <div className={candidate.return63 < 0 ? 'is-fading' : undefined}>
-                  <dt>63 日涨幅</dt>
-                  <dd title={candidate.return63 < 0 ? '最近一个季度在回落；12-1 动量来自更早的行情' : undefined}>
-                    {percent(candidate.return63)}
-                    {candidate.return63 < 0 && <span className="sr-only">（最近一个季度在回落）</span>}
-                  </dd>
-                </div>
-                <div><dt>距 50 日均线</dt><dd>{percent(candidate.distanceToSma)}</dd></div>
-                <div><dt>去跳变涨幅</dt><dd>{percent(candidate.returnExTopDays)}</dd></div>
-                <div><dt>年化波动</dt><dd>{percent(candidate.annualVolatility)}</dd></div>
-                <div><dt>20 日成交额</dt><dd>${(candidate.advUsd / 1e6).toFixed(0)}M</dd></div>
-              </dl>
               <div className="radar-candidate-actions">
                 <button type="button" onClick={() => props.onRecordCommitment(candidate)}>记录承诺</button>
-                <button type="button" className="secondary-button" onClick={() => props.onOpenFullAnalysis(candidate.symbol)}>全面分析</button>
                 <button type="button" className="secondary-button" onClick={() => props.onIgnore(candidate.symbol)}>忽略</button>
               </div>
             </li>
@@ -238,9 +232,9 @@ export function RadarCandidateList(props: RadarCandidateListProps) {
         </div>
       )}
 
-      <p className="radar-candidate-boundary">{props.data?.researchBoundary}</p>
+      {/* 总体免责只留右上角角标与侧栏环下两处。此前同一句话在本页出现六次，
+          重复到成为墙纸——说六遍的效果不如说一遍说在对的位置。 */}
       <p className="radar-candidate-boundary">
-        本页给出的是<strong>值得研究</strong>的候选，不是值得投入资金的结论。
         「买谁」在这里，「为什么」在全面分析，「买多少、怎么分批」在个性化决策。
       </p>
     </section>
@@ -253,6 +247,6 @@ export function rankMoveLabel(candidate: RadarCandidateDto): string {
   return `#${candidate.previousRank} → #${candidate.rank}`
 }
 
-function percent(value: number): string {
+function pct(value: number): string {
   return `${value >= 0 ? '+' : ''}${(value * 100).toFixed(0)}%`
 }

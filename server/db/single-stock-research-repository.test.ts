@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { migrateDatabase, openSignalDatabase } from './database.ts'
-import { RADAR_POSITION_LIFECYCLE_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v30-radar-position-lifecycle.ts'
+import { RADAR_DETECTOR_RANKING_SCHEMA_VERSION as LATEST_SCHEMA_VERSION } from './migrations/v31-radar-detector-rankings.ts'
 import { SqliteSingleStockResearchRepository } from './single-stock-research-repository.ts'
 
 const observation = Object.freeze({

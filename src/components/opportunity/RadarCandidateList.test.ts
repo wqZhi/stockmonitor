@@ -53,15 +53,15 @@ const rowsOnly = (markup: string) => {
 
 test('每行只有可核验的数字，没有解读文案', () => {
   const markup = render()
-  assert.match(markup, /12-1 动量/)
-  assert.match(markup, /距 50 日均线/)
+  assert.match(markup, /12-1 \+552%/)
+  assert.match(markup, /距均线 \+5%/)
+  assert.match(markup, /63 日/)
   assert.doesNotMatch(rowsOnly(markup), /适合|建议|值得|追价|优先级/,
     '行内解读会读成建议，而系统没有任何证据支持建议')
 })
 
-test('名次变化与入榜时长可见——静态分位看不出在变强还是褪色', () => {
+test('名次变化在行内可见——静态分位看不出在变强还是褪色', () => {
   assert.match(render(), /#11 → #5/)
-  assert.match(render(), /入榜 3 个交易日/)
   assert.equal(rankMoveLabel(candidate({ previousRank: null })), '新入榜')
   assert.equal(rankMoveLabel(candidate({ previousRank: 5, rank: 5 })), '名次持平 #5')
 })
@@ -91,8 +91,10 @@ test('新入榜与排名上升是两个不同的切法', () => {
     '新入榜没有上一名次，不能算作"上升"')
 })
 
-test('边界声明随名单一起显示', () => {
-  assert.match(render(), /固定规则机械排序，无人工挑选/)
+test('标题只说日期与延迟，不重复角标里的 rank-v1 与成绩单里的样本数', () => {
+  const markup = render()
+  assert.match(markup, /2026-09-11 收盘 · 延迟约 15 分钟/)
+  assert.doesNotMatch(markup, /前向样本/)
 })
 
 test('读取失败时给重试入口，不静默显示成空名单', () => {
@@ -114,12 +116,12 @@ test('从候选点「记录承诺」时把代码和收盘价带过去，但论�
   assert.equal(candidate().closePrice, 977.41, '收盘价必须随候选一起给出，否则进场价只能手抄')
 })
 
-test('63 日为负的格子标黄，并且不只靠颜色传达', () => {
+test('63 日为负的行标红，并且不只靠颜色传达', () => {
   const rows = [candidate({ symbol: 'SNDK', return63: -0.13 }), candidate({ symbol: 'TXG', return63: 1.36 })]
   const markup = render({ data: data(rows) })
-  assert.match(markup, /class="is-fading"/)
+  assert.equal((markup.match(/radar-candidate-change is-down/g) ?? []).length, 1)
+  assert.equal((markup.match(/radar-candidate-change is-up/g) ?? []).length, 1)
   assert.match(markup, /最近一个季度在回落/, '颜色之外必须有文字，否则色盲与读屏用户拿不到这个信息')
-  assert.equal((markup.match(/is-fading/g) ?? []).length, 1, '只有为负的那一格被标记')
 })
 
 test('有回落候选时给出说明，讲清这是因子定义而不是规则出错', () => {
@@ -156,16 +158,16 @@ test('公司名与选中态渲染出来——一列裸代码要求读者背 209 
   assert.match(render({ selectedSymbol: 'MU' }), /is-selected/)
 })
 
-test('长期大机会这条线明确标为未实现，而不是留一个空 tab', () => {
+test('不留只有一项可选的 tab 组——那是装饰，属于 roadmap 而非每日界面', () => {
   const markup = render()
-  assert.match(markup, /长期大机会 · 未实现/)
-  assert.match(markup, /disabled=""/)
+  assert.doesNotMatch(markup, /长期大机会|radar-lane-tabs/)
 })
 
-test('页面措辞停在「值得研究」，不写「值得投入资金」', () => {
+test('底部只留职责分工一句，总体免责不在这里重复', () => {
   const markup = render()
-  assert.match(markup, /值得研究<\/strong>的候选，不是值得投入资金的结论/)
   assert.match(markup, /「买谁」在这里，「为什么」在全面分析/)
+  assert.doesNotMatch(markup, /机械排序，无人工挑选|不表示这些股票会上涨/,
+    '总体免责在右上角角标里，说第二遍会让它失效')
 })
 
 test('详情面板由调用方注入，列表本身保持展示层', () => {

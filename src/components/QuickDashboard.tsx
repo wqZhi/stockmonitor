@@ -8,7 +8,6 @@ import type { PriceLevel } from '../../server/market/price-levels'
 import { DIRECTION_SECTORS, summarizeAsset } from '../lib/advanced-summary'
 import { deriveSignal } from '../lib/signal'
 import { topFactors } from '../lib/quick-factors'
-import { AssetTabs } from './AssetTabs'
 import { previousStateLabel, stateLabel } from './SignalTimeline'
 import type { CoreAssetId } from '../types'
 
@@ -34,7 +33,7 @@ interface QuickDashboardProps {
   sparklines?: Partial<Record<CoreAssetId, readonly SparkPoint[]>>
   changes?: readonly SignalLogEntry[]
   meta?: QuickDashboardMeta
-  /** Non-core watchlist symbols, so the strip replaces the standalone watchlist bar. */
+  /** Non-core watchlist symbols; the three core assets need no picker, they are all on screen. */
   extraSymbols?: readonly string[]
   onSelectSymbol?: (symbol: string) => void
   onOpenWatchlist?: () => void
@@ -464,15 +463,20 @@ export function QuickDashboard({
         </div>
       </section>
 
-      <AssetTabs
-        assetIds={assets.map((asset) => asset.id)}
-        selected={selectedAsset}
-        onSelect={onSelectAsset}
-        extraSymbols={extraSymbols}
-        onSelectSymbol={onSelectSymbol}
-        onOpenWatchlist={onOpenWatchlist}
-        meta={`数据来源：${meta?.source ?? assets[0]?.source ?? '等待真实行情'}${meta?.generatedAt ? ` · 美东时间 ${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}` : ''}`}
-      />
+      {/* No core-asset tabs: all three cards are on screen, so picking one only moved a ring.
+          Watchlist symbols still need a way in, so they ride the source line rather than
+          claiming a row of their own. */}
+      <div className="quick-asset-bar">
+        <div className="quick-watchlist-inline">
+          {extraSymbols?.map((symbol) => (
+            <button type="button" key={symbol} onClick={() => onSelectSymbol?.(symbol)}>{symbol}</button>
+          ))}
+          {onOpenWatchlist && <button type="button" className="quick-asset-add" onClick={onOpenWatchlist}>+ 自选</button>}
+        </div>
+        <span className="quick-asset-source">
+          {`数据来源：${meta?.source ?? assets[0]?.source ?? '等待真实行情'}${meta?.generatedAt ? ` · 美东时间 ${easternDay(meta.generatedAt)} ${EASTERN_TIME.format(new Date(meta.generatedAt))}` : ''}`}
+        </span>
+      </div>
 
       <div className="quick-card-grid">
         {assets.map((asset) => {

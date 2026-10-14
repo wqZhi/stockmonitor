@@ -8,6 +8,7 @@ import {
 } from '../server/db/radar-ranking-repository.ts'
 import { fetchJson } from '../server/providers/http.ts'
 import { AlpacaProvider } from '../server/providers/alpaca.ts'
+import { countDetectorSessions, recordDetectorRun } from '../server/db/radar-detector-repository.ts'
 import { createOutcomeRunner } from '../server/radar/outcome-runner.ts'
 import {
   createRankingRunner, RankingRunError, type RankingUniverseAsset,
@@ -101,6 +102,20 @@ export async function runRadarRank(argv: readonly string[] = process.argv.slice(
     } else {
       console.log(`[radar-rank] ALREADY_RECORDED ${result.sessionDate}；同一交易日不写第二份名单`)
     }
+
+    // move-v1：同一次取数、同一个流动性池、同一个交易日。两条线的成绩单因此天然可比。
+    const moveWritten = recordDetectorRun(database, {
+      ...result.move,
+      completedAt,
+      candidates: result.move.candidates,
+    })
+    const moveExcluded = Object.entries(result.move.exclusionCounts)
+      .sort(([, left], [, right]) => right - left)
+      .map(([reason, count]) => `${reason} ${count}`)
+      .join(' · ')
+    console.log(`[radar-rank] move-v1 ${result.move.sessionDate} ·`
+      + ` ${result.move.candidates.length} 只可评分 · 剔除：${moveExcluded || '无'}`
+      + ` · ${moveWritten ? `已记录（累计 ${countDetectorSessions(database, result.move.ruleVersion)} 个交易日）` : '同一交易日已记录，不写第二份'}`)
 
     // 自检补齐：有名单但没开待结算的场次（早于结算功能存在、或上次跑崩在中间）。
     // 每个已记录场次都是一份真实前向样本，事后无法再造。

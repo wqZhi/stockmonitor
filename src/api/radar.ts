@@ -76,10 +76,27 @@ export interface RadarCandidateHistoryPointDto {
   readonly closePrice: number
 }
 
+export interface RadarDimensionPercentileDto {
+  readonly dimension: string
+  readonly label: string
+  readonly value: number
+  /** 0–100 within the pool that passed the same gates on the same session. */
+  readonly percentile: number
+}
+
+export interface RadarDailyCloseDto {
+  readonly date: string
+  readonly close: number
+}
+
 export interface RadarCandidateDetailDto {
   readonly candidate: RadarCandidateDto
   /** Every session this symbol has appeared on, oldest first. */
   readonly history: readonly RadarCandidateHistoryPointDto[]
+  readonly percentiles: readonly RadarDimensionPercentileDto[]
+  readonly poolSize: number
+  /** null when market data could not be read — distinct from an absent field. */
+  readonly closes: readonly RadarDailyCloseDto[] | null
 }
 
 export interface RadarCandidateListDto {

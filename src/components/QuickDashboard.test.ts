@@ -59,12 +59,28 @@ test('the fast dashboard shows SPY, QQQ, and SMH conclusions together on first r
   assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
 })
 
-test('the focus tab bar marks the selected asset without hiding the other two cards', () => {
+test('no symbol picker here: all three cards are on screen, so picking one only moved a ring', () => {
   const html = renderDashboard()
 
-  assert.match(html, /aria-pressed="true"[^>]*>QQQ</)
-  assert.match(html, /aria-pressed="false"[^>]*>SPY</)
+  assert.doesNotMatch(html, /aria-pressed=/)
   assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 3)
+})
+
+test('the watchlist entry rides the source row instead of claiming one of its own', () => {
+  const html = renderToStaticMarkup(createElement(QuickDashboard, {
+    selectedAsset: 'QQQ',
+    onSelectAsset: () => undefined,
+    assets,
+    quickViews: quickViewByAsset,
+    extraSymbols: ['AAPL'],
+    onSelectSymbol: () => undefined,
+    onOpenWatchlist: () => undefined,
+  }))
+
+  const bar = html.match(/<div class="quick-asset-bar">.*?<\/span><\/div>/)?.[0] ?? ''
+  assert.match(bar, />AAPL</)
+  assert.match(bar, /\+ 自选/)
+  assert.match(bar, /数据来源/)
 })
 
 test('the market verdict block states the conclusion and the discipline that follows from it', () => {

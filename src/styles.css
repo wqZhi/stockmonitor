@@ -1216,14 +1216,9 @@ button { cursor: pointer; }
 @media (max-width: 900px) { .radar-commitments-header { flex-direction: column; align-items: stretch; } }
 
 /* 机会雷达 · 规则状态角卡 */
-.opportunity-radar-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 22px 24px; background: #fff; border: 1px solid #dbe2ec; border-radius: 10px; }
-.opportunity-radar-hero h1 { margin: 0; color: #1e2a3c; font-size: 26px; }
-.opportunity-radar-hero > div > p { max-width: 60ch; margin: 7px 0 0; color: #6e7b8f; font-size: 12px; line-height: 1.6; }
-.opportunity-radar-data-time { color: #8792a3 !important; font-size: 11px !important; }
 .opportunity-rule-badge { display: grid; gap: 4px; min-width: 260px; max-width: 320px; padding: 12px 14px; background: #fff9e9; border: 1px solid #ead8a1; border-radius: 8px; }
 .opportunity-rule-badge strong { color: #7a5c26; font-size: 12px; letter-spacing: .02em; }
 .opportunity-rule-badge span { color: #8a7340; font-size: 10px; line-height: 1.6; }
-@media (max-width: 900px) { .opportunity-radar-hero { flex-direction: column; } .opportunity-rule-badge { max-width: none; } }
 
 /* 机会雷达 · 今日候选 */
 .radar-candidates { display: grid; gap: 12px; margin-top: 18px; }
@@ -1277,7 +1272,8 @@ button { cursor: pointer; }
 .radar-commitment-exit-conflict strong { color: #7d2f2f; }
 
 /* 机会雷达 · 顶部计数 */
-.radar-kpis { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 10px; margin: 12px 0 0; }
+.radar-kpis { display: grid; grid-auto-flow: column; justify-content: start; gap: 10px; margin: 0; }
+.radar-kpis > div { min-width: 110px; }
 .radar-kpis > div { display: grid; gap: 3px; padding: 11px 13px; background: #fff; border: 1px solid #dbe2ec; border-radius: 9px; }
 .radar-kpis dt { color: #778498; font-size: 10px; font-weight: 700; }
 .radar-kpis dd { margin: 0; color: #263449; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -1310,16 +1306,13 @@ button { cursor: pointer; }
 .radar-scorecard-capture dd { margin: 0; color: #35445a; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
 
 /* 机会雷达 · 近期/长期两条线 */
-.radar-lane-tabs { display: flex; gap: 8px; }
-.radar-lane-tabs button { padding: 8px 16px; color: #536176; background: #fff; border: 1px solid #dbe2ec; border-radius: 8px; font-size: 12px; font-weight: 750; }
-.radar-lane-tabs button[aria-pressed="true"] { color: #fff; background: #315fae; border-color: #315fae; }
-.radar-lane-tabs button:disabled { color: #a3adba; background: #f4f6f9; border-style: dashed; cursor: not-allowed; }
 
 /* 机会雷达 · 列表 + 详情两栏 */
-.radar-candidate-split { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,380px); gap: 14px; align-items: start; }
+.radar-candidate-split { display: grid; grid-template-columns: minmax(300px,1fr) minmax(0,1.25fr) minmax(230px,280px); gap: 14px; align-items: start; }
+.radar-detail-panes { display: contents; }
 .radar-candidate-split .radar-candidate-list { min-width: 0; }
-.radar-candidate-row { grid-template-columns: minmax(150px,210px) max-content 1fr; }
-.radar-candidate-select { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 10px; padding: 0; min-width: 0; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; }
+.radar-candidate-row { grid-template-columns: 1fr; padding: 0; }
+.radar-candidate-select { display: grid; grid-template-columns: 34px minmax(0,1fr) 42px 54px; align-items: center; gap: 10px; width: 100%; padding: 11px 13px; min-width: 0; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; }
 .radar-candidate-select .radar-candidate-identity { display: grid; gap: 1px; min-width: 0; }
 .radar-candidate-select strong { color: #263449; font-size: 15px; }
 .radar-candidate-select small { overflow: hidden; color: #778498; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
@@ -1369,3 +1362,76 @@ button { cursor: pointer; }
 .radar-commitment-add-form button { min-height: 32px; padding: 7px 13px; color: #fff; background: #2f8f5b; border: 1px solid #2f8f5b; border-radius: 6px; font-size: 10px; font-weight: 800; }
 .radar-commitment-add-form button:disabled { color: #8c99a6; background: #eef1f5; border-color: #dfe4eb; }
 @media (max-width: 800px) { .radar-commitment-add-form > div { grid-template-columns: 1fr; } }
+
+/* 机会雷达 · 首字母圆标（无 logo 数据源，编一个品牌标记比留空更糟） */
+.radar-monogram { display: grid; place-items: center; width: 34px; height: 34px; color: #4a5a72; background: #eef2f8; border: 1px solid #dde4ee; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .02em; }
+.radar-candidate-facts { font-variant-numeric: tabular-nums; }
+.radar-candidate-score { display: grid; gap: 1px; text-align: center; }
+.radar-candidate-score b { color: #263449; font-size: 17px; font-variant-numeric: tabular-nums; }
+.radar-candidate-score small { color: #a3adba; font-size: 8px; }
+.radar-candidate-change { display: grid; gap: 1px; text-align: right; }
+.radar-candidate-change b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.radar-candidate-change.is-up b { color: #2f8f5b; }
+.radar-candidate-change.is-down b { color: #b5504a; }
+.radar-candidate-change small { color: #a3adba; font-size: 8px; }
+.radar-candidate-row .radar-candidate-actions { padding: 0 13px 11px; }
+
+/* 机会雷达 · 详情分区 tab */
+.radar-detail-identity { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 10px; }
+
+/* 机会雷达 · 「为什么在名单上」四格 */
+.radar-detail-why h4 { margin: 0 0 9px; color: #35445a; font-size: 12px; }
+
+/* 机会雷达 · 股价走势（真实日线） */
+.radar-chart { display: grid; gap: 9px; margin-top: 4px; }
+.radar-chart > header { display: flex; align-items: baseline; justify-content: space-between; }
+.radar-chart h4 { margin: 0; color: #35445a; font-size: 12px; }
+.radar-chart-change { display: grid; gap: 1px; text-align: right; }
+.radar-chart-change strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.radar-chart-change.is-up strong { color: #2f8f5b; }
+.radar-chart-change.is-down strong { color: #b5504a; }
+.radar-chart-change span { color: #8792a3; font-size: 9px; }
+.radar-chart nav { display: flex; gap: 5px; }
+.radar-chart nav button { padding: 4px 10px; color: #6c7b90; background: #f4f6f9; border: 1px solid #e3e8ef; border-radius: 6px; font-size: 10px; font-weight: 750; }
+.radar-chart nav button[aria-pressed="true"] { color: #fff; background: #315fae; border-color: #315fae; }
+.radar-chart svg { width: 100%; height: 150px; background: #fbfcfe; border: 1px solid #eef1f6; border-radius: 8px; }
+.radar-chart > footer { display: flex; justify-content: space-between; color: #8792a3; font-size: 9px; font-variant-numeric: tabular-nums; }
+.radar-chart-unavailable { margin: 0; padding: 14px; color: #8a5a12; background: #fff9e9; border-radius: 8px; font-size: 10px; line-height: 1.7; }
+
+/* 机会雷达 · 右侧栏 */
+.radar-sidebar { position: sticky; top: 14px; display: grid; gap: 12px; }
+.radar-sidebar > section { padding: 14px 15px; background: #fff; border: 1px solid #dbe2ec; border-radius: 10px; }
+.radar-sidebar h4 { margin: 0 0 10px; color: #35445a; font-size: 12px; }
+.radar-sidebar-ring { text-align: center; }
+.radar-ring { position: relative; width: 132px; margin: 0 auto; }
+.radar-ring svg { width: 100%; }
+.radar-ring > span { position: absolute; inset: 0; display: grid; place-content: center; gap: 0; }
+.radar-ring strong { color: #1e7a4d; font-size: 30px; font-variant-numeric: tabular-nums; }
+.radar-ring small { color: #8792a3; font-size: 9px; }
+.radar-sidebar-ring p { margin: 9px 0 0; color: #8792a3; font-size: 9px; line-height: 1.7; text-align: left; }
+.radar-sidebar-ring p strong { color: #7a5c26; }
+.radar-sidebar-bars dl, .radar-sidebar-info dl { display: grid; gap: 7px; margin: 0; }
+.radar-sidebar-bars > dl > div { display: grid; gap: 3px; }
+.radar-sidebar-bars dt { color: #6c7b90; font-size: 9px; }
+.radar-sidebar-bars dd { display: grid; grid-template-columns: 1fr auto 22px; align-items: center; gap: 6px; margin: 0; }
+.radar-bar { display: block; height: 6px; background: #eef2f8; border-radius: 999px; overflow: hidden; }
+.radar-bar i { display: block; height: 100%; background: linear-gradient(90deg,#8fd0ae,#2f8f5b); }
+.radar-sidebar-bars small { color: #6e7b8f; font-size: 9px; font-variant-numeric: tabular-nums; }
+.radar-sidebar-bars b { color: #35445a; font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.radar-sidebar-info > dl > div { display: grid; grid-template-columns: minmax(70px,auto) 1fr; gap: 8px; align-items: baseline; }
+.radar-sidebar-info dt { color: #6c7b90; font-size: 10px; }
+.radar-sidebar-info dd { margin: 0; color: #35445a; font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.radar-sidebar-info .is-unwired dd { color: #aab3bf; }
+@media (max-width: 1400px) {
+  .radar-candidate-split { grid-template-columns: minmax(280px,1fr) minmax(0,1.2fr); }
+  .radar-sidebar { grid-column: 1 / -1; position: static; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); }
+}
+@media (max-width: 1000px) {
+  .radar-candidate-split { grid-template-columns: minmax(0,1fr); }
+  .radar-detail { position: static; }
+}
+
+/* 机会雷达 · 顶部只剩角标与两个计数，排成一行 */
+.opportunity-radar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.opportunity-rule-badge { order: 2; }
+@media (max-width: 900px) { .opportunity-rule-badge { max-width: none; } }

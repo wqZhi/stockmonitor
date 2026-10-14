@@ -37,7 +37,9 @@ export function RadarScorecardPanel(props: RadarScorecardPanelProps) {
   const { discovery, capture } = scorecard
   return (
     <details className="radar-scorecard">
-      <summary>成绩单 · {discovery.ruleVersion} · UNVALIDATED</summary>
+      {/* 胜率从顶部 KPI 行移到这里：那一行其余四格是「标签 + 大数字」，而胜率是一句
+          长话，视觉语法不一致；而且它本质上属于成绩单。 */}
+      <summary>成绩单 · {discovery.ruleVersion} · UNVALIDATED · {headlineWinRate(capture)}</summary>
 
       <section aria-labelledby="radar-discovery-title">
         <h3 id="radar-discovery-title">筛选器：上过榜的候选后来怎么样</h3>

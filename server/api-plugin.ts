@@ -48,6 +48,7 @@ import {
 } from './radar/commitment-request.ts'
 import { RANK_RULE_VERSION } from './radar/ranker.ts'
 import { buildRadarScorecards } from './radar/scorecard-service.ts'
+import { dimensionPercentiles } from './radar/candidate-detail.ts'
 import { MINIMUM_INDEPENDENT_PERIODS } from './radar/scorecard.ts'
 import {
   candidateDetail, candidateHistory, countRankingSessions, ignoreSymbol, latestRankingSnapshot,
@@ -116,12 +117,15 @@ export interface RadarCandidateApiService {
   readonly listIgnored: () => readonly string[] | Promise<readonly string[]>
   readonly scorecard: (asOf: string) => unknown | Promise<unknown>
   readonly detail: (symbol: string) => unknown | Promise<unknown>
+  /** Daily closes for the price chart; absent when market data cannot be read. */
+  readonly closes?: (symbol: string) => Promise<readonly { date: string; close: number }[] | undefined>
   readonly ignore: (symbol: string, at: string) => void | Promise<void>
   readonly unignore: (symbol: string) => void | Promise<void>
 }
 
 export function createSqliteRadarCandidateService(
   database: ReturnType<typeof getSignalDatabase>,
+  getDailyCloses?: (symbol: string) => Promise<readonly { date: string; close: number }[] | undefined>,
 ): RadarCandidateApiService {
   return Object.freeze({
     latest: () => latestRankingSnapshot(database),
@@ -129,9 +133,16 @@ export function createSqliteRadarCandidateService(
     listIgnored: () => listIgnoredSymbols(database),
     // 最近收盘价来自当日名单本身；名单外的持仓没有价格，会被记成 unpriced 而不是 0%
     detail: (symbol: string) => {
-      const candidate = candidateDetail(database, symbol)
-      if (!candidate) return null
-      return { candidate, history: candidateHistory(database, symbol) }
+      const snapshot = latestRankingSnapshot(database, 100_000)
+      const candidate = snapshot?.candidates.find((row) => row.symbol === symbol.toUpperCase())
+      if (!snapshot || !candidate) return null
+      return {
+        candidate,
+        history: candidateHistory(database, symbol),
+        // 分位算自同一场次、同一批通过门禁的候选——真实位置，不是综合分
+        percentiles: dimensionPercentiles(snapshot, candidate),
+        poolSize: snapshot.scoredSize,
+      }
     },
     scorecard: (asOf: string) => buildRadarScorecards({
       database,
@@ -141,6 +152,7 @@ export function createSqliteRadarCandidateService(
     }),
     ignore: (symbol: string, at: string) => ignoreSymbol(database, symbol, at),
     unignore: (symbol: string) => unignoreSymbol(database, symbol),
+    ...(getDailyCloses ? { closes: getDailyCloses } : {}),
   })
 }
 
@@ -294,7 +306,23 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
   }
   let radarCandidateService = dependencies.radarCandidateService
   const getRadarCandidates = () => {
-    radarCandidateService ??= createSqliteRadarCandidateService(getSignalDatabase())
+    radarCandidateService ??= createSqliteRadarCandidateService(getSignalDatabase(), async (symbol) => {
+      if (!config.alpacaKeyId || !config.alpacaSecretKey) return undefined
+      const provider = new AlpacaProvider({
+        keyId: config.alpacaKeyId, secretKey: config.alpacaSecretKey,
+      })
+      const end = new Date(Date.now() - ((15 * 60 * 1_000) + 60_000))
+      const start = new Date(end.getTime() - 180 * 86_400_000)
+      try {
+        const result = await provider.getBars([symbol], '1Day', start, end)
+        const bars = result.data?.[symbol]
+        if (!bars || bars.length === 0) return undefined
+        return bars.map((bar: { timestamp: string; close: number }) => ({
+          date: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(bar.timestamp)),
+          close: bar.close,
+        }))
+      } catch { return undefined }
+    })
     return radarCandidateService
   }
   let radarCommitmentService = dependencies.radarCommitmentService
@@ -489,7 +517,12 @@ export function marketApiPlugin(config: ApiPluginConfig, dependencies: MarketApi
               writeApiError(response, 404, 'NOT_FOUND', '该标的不在最近一次名单里')
               return
             }
-            writeJson(response, 200, { success: true, data: detail })
+            // 行情读不到时给 null 而不是省略字段：前端要能分清「没取到」和「忘了给」
+            const closes = candidates.closes ? await candidates.closes(detailSymbol) : undefined
+            writeJson(response, 200, {
+              success: true,
+              data: { ...(detail as Record<string, unknown>), closes: closes ?? null },
+            })
             return
           }
 

@@ -1,5 +1,6 @@
 import type { RadarRankingRunInput } from '../db/radar-ranking-repository.ts'
 import type { BarsBySymbol, ProviderResult } from '../providers/types.ts'
+import { MOVE_RULES_HASH, MOVE_RULE_VERSION, rankMoveCandidates, type MoveRankingResult } from './move-ranker.ts'
 import { RANK_RULE_VERSION, RANK_RULES, RANK_RULES_HASH, rankCandidates } from './ranker.ts'
 
 /**
@@ -42,6 +43,29 @@ export interface RankingRunResult extends Omit<RadarRankingRunInput, 'completedA
    * saw it — while the recorded list still displayed it.
    */
   readonly companyNames: readonly (readonly [string, string])[]
+  /**
+   * `move-v1` scored on the same pull.
+   *
+   * Two detectors on one provider pass rather than two: the liquidity screen fetches
+   * 5,370 symbols and the history pull another 1,266, and running them twice would
+   * double that for no gain — both rulesets want the same bars.
+   */
+  readonly move: Readonly<{
+    ruleVersion: typeof MOVE_RULE_VERSION
+    rulesHash: string
+    sessionDate: string
+    marketDataAt: string
+    universeSize: number
+    liquidSize: number
+    exclusionCounts: MoveRankingResult['exclusionCounts']
+    candidates: readonly {
+      symbol: string
+      score: number
+      closePrice: number
+      companyName: string | null
+      readings: Readonly<Record<string, number>>
+    }[]
+  }>
 }
 
 export interface RankingRunnerOptions {
@@ -100,6 +124,12 @@ export function createRankingRunner(options: RankingRunnerOptions) {
         volumes: (history[symbol] ?? []).map((bar) => bar.volume),
       })))
 
+      const moveResult = rankMoveCandidates(liquid.map((symbol) => ({
+        symbol,
+        closes: (history[symbol] ?? []).map((bar) => bar.close),
+        volumes: (history[symbol] ?? []).map((bar) => bar.volume),
+      })))
+
       const latestBar = Object.values(history).flat()
         .reduce<string | undefined>((latest, bar) =>
           !latest || bar.timestamp > latest ? bar.timestamp : latest, undefined)
@@ -121,6 +151,22 @@ export function createRankingRunner(options: RankingRunnerOptions) {
         companyNames: eligible
           .filter((asset) => asset.name.trim().length > 0)
           .map((asset) => [asset.symbol, asset.name] as const),
+        move: Object.freeze({
+          ruleVersion: MOVE_RULE_VERSION,
+          rulesHash: MOVE_RULES_HASH,
+          sessionDate: easternDate(new Date(latestBar)),
+          marketDataAt: latestBar,
+          universeSize: universe.length,
+          liquidSize: liquid.length,
+          exclusionCounts: moveResult.exclusionCounts,
+          candidates: moveResult.scored.map((candidate) => ({
+            symbol: candidate.symbol,
+            score: candidate.score,
+            closePrice: candidate.closePrice,
+            companyName: names.get(candidate.symbol) ?? null,
+            readings: { ...candidate.readings },
+          })),
+        }),
       }
     },
   }

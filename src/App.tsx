@@ -67,19 +67,11 @@ function App() {
   const radarCommitments = useRadarCommitments({ enabled: isRadar && opportunityRadarEnabled })
   const radarCandidates = useRadarCandidates({ enabled: isRadar && opportunityRadarEnabled })
   const [commitmentDraft, setCommitmentDraft] = useState<{ ticker: string; entryPrice: number }>()
-  // KPI 全部从已落库的事实推导：入榜、名次变化、持仓、待处理。没有一项是判断。
-  const radarKpis = useMemo(() => {
-    const candidates = radarCandidates.data?.snapshot?.candidates ?? []
-    const ignored = new Set((radarCandidates.data?.ignoredSymbols ?? []).map((symbol) => symbol.toUpperCase()))
-    const visible = candidates.filter((candidate) => !ignored.has(candidate.symbol.toUpperCase()))
-    return {
-      newEntries: visible.filter((candidate) => candidate.previousRank === null).length,
-      risingRanks: visible.filter((candidate) =>
-        candidate.previousRank !== null && candidate.previousRank > candidate.rank).length,
-      openCommitments: radarCommitments.commitments.filter((commitment) => commitment.status === 'OPEN').length,
-      needsAttention: deriveAttentionItems(radarCommitments.commitments).length,
-    }
-  }, [radarCandidates.data, radarCommitments.commitments])
+  // 只保留筛选 chip 与成绩单都没有的两个计数；其余重复的已删
+  const radarKpis = useMemo(() => ({
+    openCommitments: radarCommitments.commitments.filter((commitment) => commitment.status === 'OPEN').length,
+    needsAttention: deriveAttentionItems(radarCommitments.commitments).length,
+  }), [radarCommitments.commitments])
   const personalization = usePersonalizationData(selectedSymbol, !isWheel && !isRadar && mode === 'personalized' && isCoreAssetId(selectedSymbol))
   const selectedAsset: CoreAssetId = isCoreAssetId(selectedSymbol) ? selectedSymbol : 'QQQ'
   const assets = dashboard.data?.assets ?? []
@@ -209,11 +201,7 @@ function App() {
         />
         <main className="dashboard-shell">
           <OpportunityRadarWorkspace
-            latestSessionDate={easternSessionDate()}
             ruleVersion={radarCandidates.data?.snapshot?.ruleVersion ?? 'rank-v1'}
-            rankingSessions={radarCandidates.data?.forwardSessions ?? 0}
-            newEntries={radarKpis.newEntries}
-            risingRanks={radarKpis.risingRanks}
             openCommitments={radarKpis.openCommitments}
             needsAttention={radarKpis.needsAttention}
             scorecard={radarCandidates.data?.scorecard ?? null}

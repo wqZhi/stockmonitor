@@ -125,3 +125,11 @@ test('单区间摘要在样本不足时把独立周期带上', () => {
     /样本不足/,
   )
 })
+
+test('胜率出现在成绩单标题行——它是一句长话，不适合顶部的大数字格', () => {
+  assert.match(render(), /成绩单 · rank-v1 · UNVALIDATED · 尚无已结算结果/)
+  const withSamples = render({ scorecard: scorecard({
+    capture: capture({ priced: 8, hitRateVsList: 0.5 }),
+  }) })
+  assert.match(withSamples, /UNVALIDATED · 50% 跑赢名单（8 笔）/)
+})
